@@ -1,0 +1,16 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: orca
+  namespace: flux-system
+spec:
+  targetNamespace: orca
+  commonMetadata:
+    labels:
+      service: orca
+  interval: 5m
+  path: ./apps/base/ai/orca/release
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
