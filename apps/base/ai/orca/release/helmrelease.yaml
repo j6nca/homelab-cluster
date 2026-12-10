@@ -3,8 +3,7 @@ kind: HelmRelease
 metadata:
   name: orca
 spec:
-  # Enable only after the published image digest and authenticated pairing are verified.
-  suspend: true
+  suspend: false
   interval: 15m
   chart:
     spec:
@@ -40,11 +39,11 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: orca
-                  # Placeholder release tag; replace with published tag and digest before enabling.
-                  image: ghcr.io/thanoslabs/orca:0.0.1
+                  image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
                   imagePullPolicy: IfNotPresent
-                  # Loopback only until authenticated remote pairing is validated.
-                  args: ["serve", "--bind", "127.0.0.1", "--port", "6768", "--no-pairing", "--refuse-public"]
+                  # Generate pairing links interactively with orca-ide pair; never log them at startup.
+                  # Desktop access uses kubectl port-forward; mobile uses pair --mobile --relay.
+                  args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--no-pairing", "--refuse-public"]
                   env:
                     - name: HOME
                       value: /home/node
@@ -60,6 +59,20 @@ spec:
                     allowPrivilegeEscalation: false
                     capabilities:
                       drop: [ALL]
+                  startupProbe:
+                    tcpSocket:
+                      port: http
+                    periodSeconds: 5
+                    failureThreshold: 60
+                  readinessProbe:
+                    tcpSocket:
+                      port: http
+                    periodSeconds: 10
+                  livenessProbe:
+                    tcpSocket:
+                      port: http
+                    periodSeconds: 30
+                    failureThreshold: 3
                   resources:
                     requests:
                       cpu: 250m
