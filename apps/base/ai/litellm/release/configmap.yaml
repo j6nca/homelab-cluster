@@ -6,63 +6,41 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      # --- ChatGPT subscription (https://chatgpt.com/backend-api/codex) ---
-      # The Plus/Pro subscription, not the API: this route reuses the Codex
-      # backend under a ChatGPT login instead of a platform.openai.com key.
-      # Auth is the shared OAuth token file on the chatgpt-tokens PVC, seeded
-      # once from 1Password -- see helmrelease.yaml. There is no api_key here
-      # on purpose; a client-supplied ChatGPT token is ignored.
-      #
-      # mode: responses is required, not cosmetic. The subscription backend
-      # speaks only the Responses API, and litellm uses this to route and to
-      # bridge /v1/chat/completions to /v1/responses for the models that
-      # support it. The backend also rejects token-limit fields and metadata;
-      # litellm strips them for this provider (drop_params is on below too).
-      #
-      # The chatgpt/ prefix is deliberate: it namespaces these by provider and
-      # matches the provider/cost-map naming. Bare names would be free to
-      # collide with an API-backed model of the same id later, and two entries
-      # sharing a model_name do not conflict in litellm -- they silently
-      # become one least-busy pool.
-      #
-      # This is the set listed in the litellm provider docs and present in its
-      # cost map. The cost map carries more (gpt-5.2, gpt-5.1-codex-*,
-      # gpt-5.5/5.6/6.x) but not all are live on every subscription, so treat
-      # this as provisional and confirm with a real call before relying on it:
-      #   curl -s http://litellm.j6n.internal/v1/responses \
-      #     -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
-      #     -H 'content-type: application/json' \
-      #     -d '{"model":"chatgpt/gpt-5.3-codex","input":"hi"}'
+      # --- ChatGPT subscription (Codex backend) ---
+      # OAuth is managed by the proxy on the persistent token volume.
+      # Responses mode is required by this backend. Model availability
+      # depends on subscription and installed LiteLLM version; validate live.
+      # Keep two legacy aliases temporarily for existing consumers.
+      - model_name: chatgpt/gpt-6.2-sol
+        model_info:
+          mode: responses
+        litellm_params:
+          model: chatgpt/gpt-6.2-sol
+      - model_name: chatgpt/gpt-6.2-astra
+        model_info:
+          mode: responses
+        litellm_params:
+          model: chatgpt/gpt-6.2-astra
+      - model_name: chatgpt/gpt-6.1-terra
+        model_info:
+          mode: responses
+        litellm_params:
+          model: chatgpt/gpt-6.1-terra
+      - model_name: chatgpt/gpt-6-luna
+        model_info:
+          mode: responses
+        litellm_params:
+          model: chatgpt/gpt-6-luna
       - model_name: chatgpt/gpt-5.4
         model_info:
           mode: responses
         litellm_params:
           model: chatgpt/gpt-5.4
-      - model_name: chatgpt/gpt-5.4-pro
-        model_info:
-          mode: responses
-        litellm_params:
-          model: chatgpt/gpt-5.4-pro
       - model_name: chatgpt/gpt-5.3-codex
         model_info:
           mode: responses
         litellm_params:
           model: chatgpt/gpt-5.3-codex
-      - model_name: chatgpt/gpt-5.3-codex-spark
-        model_info:
-          mode: responses
-        litellm_params:
-          model: chatgpt/gpt-5.3-codex-spark
-      - model_name: chatgpt/gpt-5.3-instant
-        model_info:
-          mode: responses
-        litellm_params:
-          model: chatgpt/gpt-5.3-instant
-      - model_name: chatgpt/gpt-5.3-chat-latest
-        model_info:
-          mode: responses
-        litellm_params:
-          model: chatgpt/gpt-5.3-chat-latest
 
       # --- standalone providers (parity with Bifrost) ---
       # Subscription lapses 2026-09-30. Kept until then; when it goes, drop
