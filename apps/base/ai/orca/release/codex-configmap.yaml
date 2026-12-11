@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orca-codex
+data:
+  config.toml: |
+    model = "chatgpt/gpt-5.3-codex"
+    model_provider = "litellm"
+    model_reasoning_effort = "high"
+
+    [model_providers.litellm]
+    name = "LiteLLM"
+    base_url = "http://litellm.litellm.svc.cluster.local:4000/v1"
+    env_key = "LITELLM_API_KEY"
+    wire_api = "responses"
+    requires_openai_auth = false
+    supports_websockets = false
