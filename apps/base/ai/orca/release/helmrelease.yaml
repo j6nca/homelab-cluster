@@ -41,17 +41,14 @@ spec:
                 - name: orca
                   image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
                   imagePullPolicy: IfNotPresent
-                  # Generate pairing links interactively with orca-ide pair; never log them at startup.
-                  # Desktop access uses kubectl port-forward; mobile uses pair --mobile --relay.
-                  args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--no-pairing", "--refuse-public"]
+                  # Pair on demand through port-forward; no ingress or GitHub credentials in phase 1.
+                  # Keep the listener on loopback until authenticated access is validated.
+                  args: ["serve", "--bind", "127.0.0.1", "--port", "6768", "--no-pairing", "--refuse-public"]
                   env:
                     - name: HOME
                       value: /home/node
                     - name: TZ
                       value: America/Toronto
-                  envFrom:
-                    - secretRef:
-                        name: orca
                   ports:
                     - name: http
                       containerPort: 6768
