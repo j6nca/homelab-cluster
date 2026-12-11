@@ -56,18 +56,28 @@ spec:
                     allowPrivilegeEscalation: false
                     capabilities:
                       drop: [ALL]
+                  # Exec probes are necessary because the server listens only on pod loopback.
                   startupProbe:
-                    tcpSocket:
-                      port: http
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
                     periodSeconds: 5
                     failureThreshold: 60
                   readinessProbe:
-                    tcpSocket:
-                      port: http
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
                     periodSeconds: 10
                   livenessProbe:
-                    tcpSocket:
-                      port: http
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
                     periodSeconds: 30
                     failureThreshold: 3
                   resources:
