@@ -11,7 +11,8 @@ spec:
   - orca.j6n.internal
   rules:
   - backendRefs:
-    - name: orca
+    # Generic chart names services <release>-<key>.
+    - name: orca-app
       port: 6768
     timeouts:
       request: 0s
