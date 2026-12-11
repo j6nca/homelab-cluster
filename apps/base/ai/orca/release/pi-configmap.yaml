@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orca-pi
+data:
+  models.json: |
+    {
+      "providers": {
+        "litellm": {
+          "name": "LiteLLM (subscription)",
+          "baseUrl": "http://litellm.litellm.svc.cluster.local:4000/v1",
+          "api": "openai-responses",
+          "apiKey": "$LITELLM_API_KEY",
+          "authHeader": true,
+          "models": [
+            {
+              "id": "chatgpt/gpt-6.2-sol",
+              "name": "GPT-6.2 Sol",
+              "reasoning": true,
+              "input": [
+                "text"
+              ]
+            },
+            {
+              "id": "chatgpt/gpt-6.1-terra",
+              "name": "GPT-6.1 Terra",
+              "reasoning": true,
+              "input": [
+                "text"
+              ]
+            },
+            {
+              "id": "chatgpt/gpt-6-luna",
+              "name": "GPT-6 Luna",
+              "reasoning": true,
+              "input": [
+                "text"
+              ]
+            },
+            {
+              "id": "chatgpt/gpt-6.2-astra",
+              "name": "GPT-6.2 Astra",
+              "reasoning": true,
+              "input": [
+                "text"
+              ]
+            }
+          ]
+        }
+      }
+    }

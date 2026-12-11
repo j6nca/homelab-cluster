@@ -45,3 +45,13 @@ kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && codex exec -
 Validate streaming and tool calls before attaching projects. Subscription
 OAuth validity, provider compatibility and virtual-key scope need live
 verification. Confirm current subscription terms before using the proxy.
+
+## Pi via LiteLLM (preferred)
+
+Select Pi and the system-default account in Orca, then choose the LiteLLM provider and GPT-6.2 Sol. The catalog is mounted read-only; restart the pod after catalog changes. Default settings are seeded only if absent. Existing settings and Codex configuration are preserved. Pi uses the existing scoped LITELLM_API_KEY and the Responses API. No native OpenAI login is needed. Pi does not provide Codex-equivalent command sandboxing; keep credentials scoped and use trusted projects only.
+
+Smoke test (after checking the key and rollout):
+```sh
+kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && pi --provider litellm --model chatgpt/gpt-6.2-sol -p "Reply with OK only; do not modify files."'
+```
+Validate streaming, tool calls, Orca account selection and model availability before attaching projects.

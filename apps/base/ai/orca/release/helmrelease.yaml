@@ -44,6 +44,10 @@ spec:
                   args:
                     - |
                       umask 077
+                      mkdir -p /home/node/.pi/agent
+                      if [ ! -e /home/node/.pi/agent/settings.json ]; then
+                        printf '%s\n' '{"defaultProvider":"litellm","defaultModel":"chatgpt/gpt-6.2-sol"}' > /home/node/.pi/agent/settings.json
+                      fi
                       mkdir -p /home/node/.codex
                       if [ ! -e /home/node/.codex/config.toml ]; then
                         cp /codex-seed/config.toml /home/node/.codex/config.toml
@@ -104,11 +108,18 @@ spec:
                   volumeMounts:
                     - name: home
                       mountPath: /home/node
+                    - name: pi-models
+                      mountPath: /home/node/.pi/agent/models.json
+                      subPath: models.json
+                      readOnly: true
                     - name: workspace
                       mountPath: /workspace
                     - name: tmp
                       mountPath: /tmp
               volumes:
+                - name: pi-models
+                  configMap:
+                    name: orca-pi
                 - name: codex-config
                   configMap:
                     name: orca-codex
