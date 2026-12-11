@@ -23,3 +23,25 @@ Check DNS from the desktop, route Accepted and ResolvedRefs conditions, successf
 The runtime now binds to 0.0.0.0:6768 so Envoy can reach it. The service is ClusterIP and the route is private only. --refuse-public remains enabled, but is not a substitute for network isolation: the proxy and other cluster pods may have private source addresses. No enforced NetworkPolicy is assumed. The internal gateway is HTTP-only, so do not assume transport TLS; use only a trusted LAN/private network and verify Orca's application-level protection before adding credentials. Roll back this change if authentication or transport validation fails.
 
 The existing home and workspace PVCs remain unchanged. Mobile relay pairing is out of scope.
+
+## Codex via LiteLLM
+
+The orca-litellm ExternalSecret reads the credential field of the
+litellm-orca 1Password item. Use a virtual key restricted to intended
+models, with no admin or MCP access. GitHub credentials remain disabled.
+The init container seeds ~/.codex/config.toml only if absent; existing
+configurations must be reviewed manually against the orca-codex ConfigMap.
+Later ConfigMap changes do not overwrite the PVC. Restart the pod after
+key rotation. Do not print the key.
+
+After pairing and transport security checks, verify:
+```sh
+kubectl -n orca get externalsecret orca-litellm
+kubectl -n orca rollout status deployment/orca-app
+kubectl -n orca exec deployment/orca-app -- sh -c 'test -n "$LITELLM_API_KEY" && codex --version'
+kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && codex exec --skip-git-repo-check "Reply with OK only; do not modify files."'
+```
+
+Validate streaming and tool calls before attaching projects. Subscription
+OAuth validity, provider compatibility and virtual-key scope need live
+verification. Confirm current subscription terms before using the proxy.
