@@ -41,9 +41,8 @@ spec:
                 - name: orca
                   image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
                   imagePullPolicy: IfNotPresent
-                  # Pair on demand through port-forward; no ingress or GitHub credentials in phase 1.
-                  # Keep the listener on loopback until authenticated access is validated.
-                  args: ["serve", "--bind", "127.0.0.1", "--port", "6768", "--no-pairing", "--refuse-public"]
+                  # Advertise the private Envoy WebSocket endpoint; mint links on demand.
+                  args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--pairing-address", "ws://orca.j6n.internal:80", "--no-pairing", "--refuse-public"]
                   env:
                     - name: HOME
                       value: /home/node
@@ -56,28 +55,18 @@ spec:
                     allowPrivilegeEscalation: false
                     capabilities:
                       drop: [ALL]
-                  # Exec probes are necessary because the server listens only on pod loopback.
                   startupProbe:
-                    exec:
-                      command:
-                        - node
-                        - -e
-                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    tcpSocket:
+                      port: http
                     periodSeconds: 5
                     failureThreshold: 60
                   readinessProbe:
-                    exec:
-                      command:
-                        - node
-                        - -e
-                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    tcpSocket:
+                      port: http
                     periodSeconds: 10
                   livenessProbe:
-                    exec:
-                      command:
-                        - node
-                        - -e
-                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    tcpSocket:
+                      port: http
                     periodSeconds: 30
                     failureThreshold: 3
                   resources:
