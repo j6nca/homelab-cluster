@@ -4,7 +4,7 @@ metadata:
   name: orca-codex
 data:
   config.toml: |
-    model = "chatgpt/gpt-5.3-codex"
+    model = "chatgpt/gpt-6.2-sol"
     model_provider = "litellm"
     model_reasoning_effort = "high"
 
