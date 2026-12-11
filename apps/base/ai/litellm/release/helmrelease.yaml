@@ -28,14 +28,17 @@ spec:
         # below on the first start.
         #
         # Copies only into an empty volume, so a token refreshed in place is
-        # never clobbered by the (stale) copy in 1Password. No chown: the
-        # main-stable image runs as root, unlike the non_root variant's 65534.
+        # never clobbered by the (stale) copy in 1Password. Use a shared
+        # token group for the init and app regardless of image default UID.
         #
         # The `[ -f /seed/auth.json ]` guard is load-bearing: the seed volume
         # is optional (see chatgpt-seed below), so on a cluster where the
         # 1Password item has not been created yet the file is simply absent.
         # A bare `cp` there would fail the init container and take the whole
         # proxy down over a model family nobody can call anyway.
+        pod:
+          securityContext:
+            fsGroup: 65534
         initContainers:
           chatgpt-token-seed:
             image:
@@ -44,7 +47,22 @@ spec:
             command:
               - sh
               - -c
-              - "if [ ! -f /tokens/chatgpt/auth.json ] && [ -f /seed/auth.json ]; then cp /seed/auth.json /tokens/chatgpt/auth.json; fi"
+              - |
+                set -eu
+                umask 007
+                dir=/tokens/chatgpt
+                chgrp 65534 "$dir"
+                chmod 2770 "$dir"
+                if [ ! -f "$dir/auth.json" ] && [ -f /seed/auth.json ]; then
+                  cp /seed/auth.json "$dir/auth.json"
+                fi
+                if [ -f "$dir/auth.json" ]; then
+                  chgrp 65534 "$dir/auth.json"
+                  chmod 0660 "$dir/auth.json"
+                fi
+            securityContext:
+              runAsUser: 0
+              allowPrivilegeEscalation: false
         containers:
           app:
             image:
