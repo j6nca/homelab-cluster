@@ -37,6 +37,27 @@ spec:
                 fsGroupChangePolicy: OnRootMismatch
                 seccompProfile:
                   type: RuntimeDefault
+              initContainers:
+                - name: codex-config
+                  image: busybox:1.37
+                  command: ["sh", "-ec"]
+                  args:
+                    - |
+                      umask 077
+                      mkdir -p /home/node/.codex
+                      if [ ! -e /home/node/.codex/config.toml ]; then
+                        cp /codex-seed/config.toml /home/node/.codex/config.toml
+                      fi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: [ALL]
+                  volumeMounts:
+                    - name: home
+                      mountPath: /home/node
+                    - name: codex-config
+                      mountPath: /codex-seed
+                      readOnly: true
               containers:
                 - name: orca
                   image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
@@ -44,6 +65,11 @@ spec:
                   # Advertise the private Envoy WebSocket endpoint; mint links on demand.
                   args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--pairing-address", "ws://orca.j6n.internal:80", "--no-pairing", "--refuse-public"]
                   env:
+                    - name: LITELLM_API_KEY
+                      valueFrom:
+                        secretKeyRef:
+                          name: orca-litellm
+                          key: LITELLM_API_KEY
                     - name: HOME
                       value: /home/node
                     - name: TZ
@@ -83,6 +109,9 @@ spec:
                     - name: tmp
                       mountPath: /tmp
               volumes:
+                - name: codex-config
+                  configMap:
+                    name: orca-codex
                 - name: home
                   persistentVolumeClaim:
                     claimName: orca-home
