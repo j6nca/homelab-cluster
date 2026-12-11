@@ -3,8 +3,7 @@ kind: HelmRelease
 metadata:
   name: orca
 spec:
-  # Enable only after the published image digest and authenticated pairing are verified.
-  suspend: true
+  suspend: false
   interval: 15m
   chart:
     spec:
@@ -40,19 +39,16 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: orca
-                  # Placeholder release tag; replace with published tag and digest before enabling.
-                  image: ghcr.io/thanoslabs/orca:0.0.1
+                  image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
                   imagePullPolicy: IfNotPresent
-                  # Loopback only until authenticated remote pairing is validated.
+                  # Pair on demand through port-forward; no ingress or GitHub credentials in phase 1.
+                  # Keep the listener on loopback until authenticated access is validated.
                   args: ["serve", "--bind", "127.0.0.1", "--port", "6768", "--no-pairing", "--refuse-public"]
                   env:
                     - name: HOME
                       value: /home/node
                     - name: TZ
                       value: America/Toronto
-                  envFrom:
-                    - secretRef:
-                        name: orca
                   ports:
                     - name: http
                       containerPort: 6768
@@ -60,6 +56,30 @@ spec:
                     allowPrivilegeEscalation: false
                     capabilities:
                       drop: [ALL]
+                  # Exec probes are necessary because the server listens only on pod loopback.
+                  startupProbe:
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    periodSeconds: 5
+                    failureThreshold: 60
+                  readinessProbe:
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    periodSeconds: 10
+                  livenessProbe:
+                    exec:
+                      command:
+                        - node
+                        - -e
+                        - "const s=require('node:net').connect(6768,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));s.setTimeout(2000,()=>process.exit(1));"
+                    periodSeconds: 30
+                    failureThreshold: 3
                   resources:
                     requests:
                       cpu: 250m
