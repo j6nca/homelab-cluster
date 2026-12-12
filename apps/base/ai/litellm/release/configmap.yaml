@@ -76,6 +76,12 @@ data:
       # pool with a remote Qwen deployment. Lemonade itself requires a model
       # on every OpenAI request; this maps the stable LiteLLM name to the
       # Git-managed, pinned model id registered by the Lemonade release.
+      - model_name: lemonade/qwen4-35b-a3b
+        litellm_params:
+          model: openai/Qwen4-35B-A3B-Loom
+          api_base: http://lemonade-app.lemonade.svc.cluster.local:13305/v1
+          api_key: none
+      # Legacy model remains available for rollback after unpinning Qwen4.
       - model_name: lemonade/qwen38-primary
         litellm_params:
           model: openai/user.qwen38-primary
