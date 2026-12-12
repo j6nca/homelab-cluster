@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: free-games-beta
+spec:
+  # Enable only after publishing and pinning a tested beta image.
+  suspend: true
+  releaseName: free-games-beta
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  dependsOn: []
+  interval: 15m
+  values:
+    controllers:
+      free-games-beta:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/thanoslabs/free-games
+              tag: v0.0.4 # Bootstrap only; replace with verified beta image before resuming.
+            env:
+              TZ: "America/Toronto"
+              # Epic Games Store
+              EPIC_COUNTRY: US
+              EPIC_LOCALE: en-US
+
+              ENABLE_STEAM: true
+              ENABLE_TWITCH_DROPS: true
+              ENABLE_PRIME_GAMING: true
+              PRIME_GAMING_PLATFORMS: epic
+              ENABLE_MINECRAFT_CAPES: true
+              ENABLE_VALORANT_CODES: true
+              TWITCH_DROPS_GAMES: ""
+              VALORANT_CODE_INCLUDE_UNVERIFIED: false
+
+              # Per-provider schedules (cron format: second minute hour day month weekday)
+              # Epic: daily at noon
+              EPIC_SCHEDULE: "0 0 */6 * * *"
+              # Steam: daily at noon
+              STEAM_SCHEDULE: "0 0 */6 * * *"
+              # Twitch drops: daily at noon
+              TWITCH_DROPS_SCHEDULE: "0 0 */6 * * *"
+
+              # Path to notification deduplication store (avoids duplicate notifications)
+              NOTIFICATION_STORE_PATH: "/data/free-games-store.json"
+
+              # HTTP server address (for /games API routes and redirect handler)
+              ADDR: 0.0.0.0:8080
+
+              # Custom Discord emojis per provider (Discord native format: <:name:id>)
+              # Leave empty to use built-in emoji (🔶 epic, 🎲 steam, 🟣 twitch)
+
+
+
+
+              # Base URL for desktop-app redirect service (e.g. https://redirect.example.com)
+              # When set, adds "Open in App" field linking to this redirect server which
+              # forwards to the desktop app (steam://, com.epicgames.launcher://, etc.)
+
+            envFrom:
+              - secretRef:
+                  name: free-games-beta
+            ports:
+              - containerPort: &port 8080
+                name: http
+                protocol: TCP
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 100
+        fsGroup: 100
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    persistence:
+      data:
+        globalMounts:
+          - path: /data
+            readOnly: false
+        type: persistentVolumeClaim
+        storageClass: longhorn
+        size: 10Mi
+        accessMode: ReadWriteOnce
+      tmp:
+        type: emptyDir
