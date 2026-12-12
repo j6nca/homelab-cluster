@@ -137,7 +137,7 @@ spec:
                             http://127.0.0.1:13305/api/v1/pull || true
                           wget -q -O /dev/null \
                             --header='Content-Type: application/json' \
-                            --post-data='{"model_name":"Qwen4-35B-A3B-Loom","pinned":true,"ctx_size":32768}' \
+                            --post-data='{"model_name":"Qwen4-35B-A3B-Loom","pinned":true,"ctx_size":131072}' \
                             http://127.0.0.1:13305/api/v1/load || true
                         fi
                         sleep 300
@@ -192,7 +192,7 @@ spec:
           recipe_options.json: |
             {
               "Qwen4-35B-A3B-Loom": {
-                "ctx_size": 32768
+                "ctx_size": 131072
               },
               "user.qwen38-primary": {
                 "ctx_size": 131072,
