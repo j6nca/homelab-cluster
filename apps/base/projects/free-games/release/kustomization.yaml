@@ -5,6 +5,8 @@ resources:
   - ./helmrelease.yaml
   - ./externalsecrets.yaml
   - ./httproute.yaml
+  - ./helmrelease-beta.yaml
+  - ./externalsecrets-beta.yaml
 commonLabels:
   service: free-games
   owner: j6n
