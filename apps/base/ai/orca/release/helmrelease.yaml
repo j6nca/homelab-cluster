@@ -65,31 +65,6 @@ spec:
                     - name: codex-config
                       mountPath: /codex-seed
                       readOnly: true
-                - name: github-git-setup
-                  image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
-                  imagePullPolicy: IfNotPresent
-                  command: ["/bin/sh", "-ec"]
-                  args:
-                    - |
-                      if [ -n "${GH_TOKEN:-}" ]; then
-                        gh auth setup-git
-                      fi
-                  env:
-                    - name: GH_TOKEN
-                      valueFrom:
-                        secretKeyRef:
-                          name: orca
-                          key: GH_TOKEN
-                          optional: true
-                    - name: HOME
-                      value: /home/node
-                  volumeMounts:
-                    - name: home
-                      mountPath: /home/node
-                  securityContext:
-                    allowPrivilegeEscalation: false
-                    capabilities:
-                      drop: [ALL]
               containers:
                 - name: orca
                   image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
@@ -103,6 +78,16 @@ spec:
                           name: orca
                           key: GH_TOKEN
                           optional: true
+                    - name: GIT_CONFIG_COUNT
+                      value: "2"
+                    - name: GIT_CONFIG_KEY_0
+                      value: credential.https://github.com.helper
+                    - name: GIT_CONFIG_VALUE_0
+                      value: ""
+                    - name: GIT_CONFIG_KEY_1
+                      value: credential.https://github.com.helper
+                    - name: GIT_CONFIG_VALUE_1
+                      value: "!gh auth git-credential"
                     - name: LITELLM_API_KEY
                       valueFrom:
                         secretKeyRef:

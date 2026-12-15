@@ -53,8 +53,10 @@ from its `pat` field. ExternalSecret publishes it as `GH_TOKEN` in the `orca`
 namespace.
 The token is optional at startup so Orca remains available before External
 Secrets syncs it; once the secret appears or changes, Reloader restarts the pod. The token
-is available to GitHub CLI commands in the session, and an init container runs
-`gh auth setup-git` so HTTPS Git operations use the CLI credential helper.
+is available to GitHub CLI commands in the session. Git's environment config
+uses `gh auth git-credential` for GitHub HTTPS URLs, without writing credentials
+or Git configuration to the persistent home volume. Missing credentials do not
+block Orca startup; GitHub operations need the ExternalSecret to have synced.
 Use a fine-grained token limited to the repositories and permissions the
 remote session needs. The value is not stored in this repository or in the
 persistent home volume.
