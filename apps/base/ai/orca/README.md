@@ -48,7 +48,7 @@ verification. Confirm current subscription terms before using the proxy.
 
 ## GitHub credentials
 
-The 1Password item `openclaw-gh` (also used by GitHub MCP) supplies the token
+The 1Password item `jarvisctl-gh` supplies the token
 from its `pat` field. ExternalSecret publishes it as `GH_TOKEN` in the `orca`
 namespace.
 The token is optional at startup so Orca remains available before External
