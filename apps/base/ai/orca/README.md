@@ -48,10 +48,11 @@ verification. Confirm current subscription terms before using the proxy.
 
 ## GitHub credentials
 
-Create or update the 1Password item `orca-gh` with the token in its `pat`
-field. ExternalSecret publishes it as `GH_TOKEN` in the `orca` namespace.
-The token is optional at startup so Orca remains available before the item is
-created; once External Secrets syncs it, Reloader restarts the pod. The token
+The 1Password item `openclaw-gh` (also used by GitHub MCP) supplies the token
+from its `pat` field. ExternalSecret publishes it as `GH_TOKEN` in the `orca`
+namespace.
+The token is optional at startup so Orca remains available before External
+Secrets syncs it; once the secret appears or changes, Reloader restarts the pod. The token
 is available to GitHub CLI commands in the session, and an init container runs
 `gh auth setup-git` so HTTPS Git operations use the CLI credential helper.
 Use a fine-grained token limited to the repositories and permissions the
