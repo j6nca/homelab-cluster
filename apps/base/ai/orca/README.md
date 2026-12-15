@@ -1,6 +1,6 @@
 # Orca: pairing-first rollout
 
-Orca is reachable on the private network through the HTTP-only envoy-internal gateway at `ws://orca.j6n.internal:80`. No public route, relay, or GitHub credentials are configured. The GitHub ExternalSecret remains excluded from the release Kustomization.
+Orca is reachable on the private network through the HTTP-only envoy-internal gateway at `ws://orca.j6n.internal:80`. No public route or relay is configured. GitHub credentials are read from 1Password by ExternalSecret and made available to the remote session.
 
 ## Desktop pairing
 
@@ -45,6 +45,18 @@ kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && codex exec -
 Validate streaming and tool calls before attaching projects. Subscription
 OAuth validity, provider compatibility and virtual-key scope need live
 verification. Confirm current subscription terms before using the proxy.
+
+## GitHub credentials
+
+Create or update the 1Password item `orca-gh` with the token in its `pat`
+field. ExternalSecret publishes it as `GH_TOKEN` in the `orca` namespace.
+The token is optional at startup so Orca remains available before the item is
+created; once External Secrets syncs it, Reloader restarts the pod. The token
+is available to GitHub CLI commands in the session, and an init container runs
+`gh auth setup-git` so HTTPS Git operations use the CLI credential helper.
+Use a fine-grained token limited to the repositories and permissions the
+remote session needs. The value is not stored in this repository or in the
+persistent home volume.
 
 ## Pi via LiteLLM (preferred)
 

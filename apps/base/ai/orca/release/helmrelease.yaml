@@ -16,6 +16,9 @@ spec:
   values:
     deployments:
       app:
+        metadata:
+          annotations:
+            reloader.stakater.com/auto: "true"
         spec:
           replicas: 1
           strategy:
@@ -62,6 +65,31 @@ spec:
                     - name: codex-config
                       mountPath: /codex-seed
                       readOnly: true
+                - name: github-git-setup
+                  image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
+                  imagePullPolicy: IfNotPresent
+                  command: ["/bin/sh", "-ec"]
+                  args:
+                    - |
+                      if [ -n "${GH_TOKEN:-}" ]; then
+                        gh auth setup-git
+                      fi
+                  env:
+                    - name: GH_TOKEN
+                      valueFrom:
+                        secretKeyRef:
+                          name: orca
+                          key: GH_TOKEN
+                          optional: true
+                    - name: HOME
+                      value: /home/node
+                  volumeMounts:
+                    - name: home
+                      mountPath: /home/node
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: [ALL]
               containers:
                 - name: orca
                   image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
@@ -69,6 +97,12 @@ spec:
                   # Advertise the private Envoy WebSocket endpoint; mint links on demand.
                   args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--pairing-address", "ws://orca.j6n.internal:80", "--no-pairing", "--refuse-public"]
                   env:
+                    - name: GH_TOKEN
+                      valueFrom:
+                        secretKeyRef:
+                          name: orca
+                          key: GH_TOKEN
+                          optional: true
                     - name: LITELLM_API_KEY
                       valueFrom:
                         secretKeyRef:
