@@ -16,6 +16,9 @@ spec:
   values:
     deployments:
       app:
+        metadata:
+          annotations:
+            reloader.stakater.com/auto: "true"
         spec:
           replicas: 1
           strategy:
@@ -69,6 +72,22 @@ spec:
                   # Advertise the private Envoy WebSocket endpoint; mint links on demand.
                   args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--pairing-address", "ws://orca.j6n.internal:80", "--no-pairing", "--refuse-public"]
                   env:
+                    - name: GH_TOKEN
+                      valueFrom:
+                        secretKeyRef:
+                          name: orca
+                          key: GH_TOKEN
+                          optional: true
+                    - name: GIT_CONFIG_COUNT
+                      value: "2"
+                    - name: GIT_CONFIG_KEY_0
+                      value: credential.https://github.com.helper
+                    - name: GIT_CONFIG_VALUE_0
+                      value: ""
+                    - name: GIT_CONFIG_KEY_1
+                      value: credential.https://github.com.helper
+                    - name: GIT_CONFIG_VALUE_1
+                      value: "!gh auth git-credential"
                     - name: LITELLM_API_KEY
                       valueFrom:
                         secretKeyRef:
