@@ -113,3 +113,19 @@ spec:
         # DNS-only: GitHub Pages needs direct DNS for certificate issuance
         - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
           value: "false"
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: github-pages-keeb-test
+  # Pages source: thanoslabs/keeb-test
+spec:
+  endpoints:
+    - dnsName: keebs.j6n.dev
+      recordType: CNAME
+      targets:
+        - thanoslabs.github.io
+      providerSpecific:
+        # DNS-only: GitHub Pages needs direct DNS for certificate issuance
+        - name: external-dns.alpha.kubernetes.io/cloudflare-proxied
+          value: "false"
