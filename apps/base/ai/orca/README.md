@@ -70,3 +70,7 @@ Smoke test (after checking the key and rollout):
 kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && pi --provider litellm --model chatgpt/gpt-6.2-sol -p "Reply with OK only; do not modify files."'
 ```
 Validate streaming, tool calls, Orca account selection and model availability before attaching projects.
+
+## Software factory bots
+
+The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and manual drift-check workflow are documented in [bots/README.md](bots/README.md).
