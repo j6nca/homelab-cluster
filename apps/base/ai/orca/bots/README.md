@@ -1,25 +1,21 @@
 # Software factory bots
 
-The Coordinator and independent Reviewer `SOUL.md` files are the canonical durable bot definitions. The versioned [implementation worker profile](worker-profiles/implementation.md) defines stable authority for ephemeral workers; task-specific plans, assignments and reports use the separate [templates](templates/). See [WORKFLOW.md](WORKFLOW.md) for dispatch, review and human merge authority. These files describe the workflow; they do not provision workers or enforce permissions.
+The versioned Coordinator and independent Reviewer definitions are delivered by Flux alongside the [workflow](WORKFLOW.md), [worker profile](worker-profiles/implementation.md), and [templates](templates/). These describe the workflow; they do not provision workers or enforce permissions.
 
-Orca's home is persisted on the `orca-home` PVC. Flux does not install these definitions automatically. Orca owns `bot.json`, `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `memory/`, runtime state, credentials and other generated files in each home. Keep these unversioned and do not copy entire bot directories. Review local `SOUL.md` edits and merge wanted changes into the canonical source before replacing them.
+| Source under `bots/` | Runtime path |
+| --- | --- |
+| `coordinator/SOUL.md` | `/home/node/.orca/bots/planner/SOUL.md` (the bot displayed as Coordinator) |
+| `reviewer/SOUL.md` | `/home/node/.orca/bots/reviewer/SOUL.md` |
+| `WORKFLOW.md` | `/etc/orca/software-factory/WORKFLOW.md` |
+| `worker-profiles/implementation.md` | `/etc/orca/software-factory/worker-profiles/implementation.md` |
+| `templates/*.md` | `/etc/orca/software-factory/templates/*.md` |
 
-## Drift check and sync
+Kustomize generates content-hashed ConfigMaps. Only the two SOUL files are mounted into the durable `orca-home` PVC, as read-only file mounts; other bot files and directories remain Orca-owned. An init container creates missing parent directories and empty mount points, rejecting symlinks; it never copies definitions into the PVC. Existing SOUL files are hidden, not overwritten. The software-factory directory is a separate read-only ConfigMap mount. New profiles or templates must also be added to the generator and volume item mappings.
 
-Run from a trusted checkout in the target environment. The default bots directory is `~/.orca/bots`; `--home` selects another. The default check prints a unified diff from live to canonical, exits 1 on drift and never writes. Review the output and target, then explicitly apply the same reviewed revision and check again:
+A definition change changes the generated ConfigMap name and HelmRelease pod template, causing a rollout. File `subPath` mounts do not receive live ConfigMap updates; the rollout is required. Orca's in-process reload behavior is not assumed: verify the new pod and bot behavior after reconciliation, and start a new session if an existing session retains previous instructions.
 
-```sh
-python3 apps/base/ai/orca/bots/sync.py --home "$HOME/.orca/bots"
-python3 apps/base/ai/orca/bots/sync.py --home "$HOME/.orca/bots" --apply
-python3 apps/base/ai/orca/bots/sync.py --home "$HOME/.orca/bots"
-```
+## Migration and rollback
 
-Apply replaces only Coordinator and Reviewer `SOUL.md` files, creating missing bot directories if needed; it does not delete other files. It refuses symlinked bot directories or definition files. Back up live definitions as needed. Sync is manual and does not restart Orca; confirm how the running server reloads definitions before relying on a change.
+Stop new dispatches and finish or hand off active work before rollout. Securely back up the live Planner and Reviewer SOUL files and review local changes before they become hidden; incorporate desired changes into Git. Coordinator uses the existing `planner` home, not a new `coordinator` home. This change does not rename bots, provision a Reviewer, migrate identity or state, or retire legacy bots. Confirm the displayed identities, permissions, worker dispatch and independent review behavior before routing work to them. Preserve `bot.json`, memory, chats, credentials and all other Orca-owned files.
 
-## Migration from Planner and Coder
-
-1. Stop dispatching new work to the legacy Planner and Coder, and finish or explicitly hand off their active work. Inventory their live definitions and state, and securely back up anything needed; review local edits and incorporate desired behavior into the new canonical files through normal review.
-2. Review the Coordinator, Reviewer and worker profile, and confirm that the target environment can dispatch isolated ephemeral workers with the intended permissions. Check drift, explicitly apply the reviewed revision and check again using the commands above. Verify the two durable bots and how Orca reloads them before routing work to the new workflow.
-3. Disable or retire the legacy bots through the appropriate Orca administration procedure only after confirming the handoff and backups. Preserve their live homes until the owner separately decides how to handle them. This sync never reads, modifies or deletes Planner or Coder homes.
-
-Run isolated validation with `python3 -m unittest discover -s apps/base/ai/orca/bots -p 'test_*.py'`.
+After Flux reconciliation, check `kubectl -n orca rollout status deployment/orca-app`, inspect the mounted files without printing private state, and confirm the workflow is readable. If startup fails on a symlink or unsuitable mount point, inspect the PVC safely and resolve it without removing unrelated data. To roll back, revert the Git change and let Flux reconcile: the prior PVC SOUL files become visible again (a newly created mount point may be empty). Restore a reviewed backup if needed, and restart sessions; do not manually copy definitions into the PVC as a production sync path.
