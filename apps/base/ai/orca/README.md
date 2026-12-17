@@ -73,4 +73,4 @@ Validate streaming, tool calls, Orca account selection and model availability be
 
 ## Software factory bots
 
-The version-controlled Planner, Coder and Reviewer definitions and manual drift-check workflow are documented in [bots/README.md](bots/README.md).
+The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and manual drift-check workflow are documented in [bots/README.md](bots/README.md).

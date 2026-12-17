@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
-ROLES = ("planner", "coder", "reviewer")
+ROLES = ("coordinator", "reviewer")
 SOURCE = Path(__file__).resolve().parent
 
 
