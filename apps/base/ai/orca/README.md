@@ -73,4 +73,4 @@ Validate streaming, tool calls, Orca account selection and model availability be
 
 ## Software factory bots
 
-The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and manual drift-check workflow are documented in [bots/README.md](bots/README.md).
+The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and production delivery are documented in [bots/README.md](bots/README.md).

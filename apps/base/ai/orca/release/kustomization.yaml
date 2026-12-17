@@ -8,3 +8,18 @@ resources:
   - ./litellm-externalsecret.yaml
   - ./codex-configmap.yaml
   - ./pi-configmap.yaml
+configMapGenerator:
+  - name: orca-bot-souls
+    files:
+      - coordinator=../bots/coordinator/SOUL.md
+      - reviewer=../bots/reviewer/SOUL.md
+  - name: orca-software-factory
+    files:
+      - ../bots/WORKFLOW.md
+      - ../bots/worker-profiles/implementation.md
+      - ../bots/templates/assignment.md
+      - ../bots/templates/plan.md
+      - ../bots/templates/review-report.md
+      - ../bots/templates/worker-report.md
+configurations:
+  - ./namereference.yaml

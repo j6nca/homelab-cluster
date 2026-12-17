@@ -47,6 +47,16 @@ spec:
                   args:
                     - |
                       umask 077
+                      # File mount targets must exist without replacing PVC-owned state.
+                      for dir in /home/node/.orca /home/node/.orca/bots /home/node/.orca/bots/planner /home/node/.orca/bots/reviewer; do
+                        [ ! -L "$dir" ] || { echo "Refusing symlink: $dir" >&2; exit 1; }
+                        mkdir -p "$dir"
+                      done
+                      for file in /home/node/.orca/bots/planner/SOUL.md /home/node/.orca/bots/reviewer/SOUL.md; do
+                        [ ! -L "$file" ] || { echo "Refusing symlink: $file" >&2; exit 1; }
+                        if [ ! -e "$file" ]; then : > "$file"; fi
+                        [ -f "$file" ] || { echo "Not a regular file: $file" >&2; exit 1; }
+                      done
                       mkdir -p /home/node/.pi/agent
                       if [ ! -e /home/node/.pi/agent/settings.json ]; then
                         printf '%s\n' '{"defaultProvider":"litellm","defaultModel":"chatgpt/gpt-6.2-sol"}' > /home/node/.pi/agent/settings.json
@@ -131,6 +141,17 @@ spec:
                       mountPath: /home/node/.pi/agent/models.json
                       subPath: models.json
                       readOnly: true
+                    - name: orca-bot-souls
+                      mountPath: /home/node/.orca/bots/planner/SOUL.md
+                      subPath: coordinator
+                      readOnly: true
+                    - name: orca-bot-souls
+                      mountPath: /home/node/.orca/bots/reviewer/SOUL.md
+                      subPath: reviewer
+                      readOnly: true
+                    - name: orca-software-factory
+                      mountPath: /etc/orca/software-factory
+                      readOnly: true
                     - name: workspace
                       mountPath: /workspace
                     - name: tmp
@@ -142,6 +163,25 @@ spec:
                 - name: codex-config
                   configMap:
                     name: orca-codex
+                - name: orca-bot-souls
+                  configMap:
+                    name: orca-bot-souls
+                - name: orca-software-factory
+                  configMap:
+                    name: orca-software-factory
+                    items:
+                      - key: WORKFLOW.md
+                        path: WORKFLOW.md
+                      - key: implementation.md
+                        path: worker-profiles/implementation.md
+                      - key: assignment.md
+                        path: templates/assignment.md
+                      - key: plan.md
+                        path: templates/plan.md
+                      - key: review-report.md
+                        path: templates/review-report.md
+                      - key: worker-report.md
+                        path: templates/worker-report.md
                 - name: home
                   persistentVolumeClaim:
                     claimName: orca-home
