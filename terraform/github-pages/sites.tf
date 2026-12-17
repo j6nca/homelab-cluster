@@ -24,6 +24,7 @@ module "thanoslabs" {
     getbud             = { domain = "getbud.thanoslabs.org" }
     tetherd            = { domain = "tetherd.thanoslabs.org" }
     fruitless-sessions = { domain = "fruitless-sessions.thanoslabs.org" }
+    keeb-test          = { domain = "keebs.j6n.dev" }
   }
 }
 
