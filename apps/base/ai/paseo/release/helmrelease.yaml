@@ -36,6 +36,7 @@ spec:
             image: *image
             env:
               TZ: America/Toronto
+              GIT_CONFIG_GLOBAL: /etc/paseo/gitconfig
               # Keep existing PVC-installed CLIs available; prefer baked tools.
               PATH: /opt/mise/shims:/usr/local/bin:/home/paseo/.local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
               PASEO_HOSTNAMES: paseo.j6n.internal
@@ -51,6 +52,10 @@ spec:
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}"
+              # GitHub setup must not block the daemon if credentials are absent.
+              - secretRef:
+                  name: paseo-github
+                  optional: true
             probes:
               liveness: &probe
                 enabled: true
@@ -164,6 +169,15 @@ spec:
           http:
             port: *relay_port
     persistence:
+      git-config:
+        type: configMap
+        name: paseo-git
+        advancedMounts:
+          paseo:
+            app:
+              - path: /etc/paseo/gitconfig
+                subPath: gitconfig
+                readOnly: true
       # Pi custom provider catalog. The API key is resolved from the
       # LITELLM_API_KEY environment variable injected by the ExternalSecret;
       # no credential is written into this ConfigMap or the home PVC.
@@ -186,7 +200,7 @@ spec:
         accessMode: ReadWriteOnce
         advancedMounts:
           paseo:
-            agents:
+            workspace:
               - path: /home/paseo
             app:
               - path: /home/paseo
@@ -199,7 +213,7 @@ spec:
         type: emptyDir
         advancedMounts:
           paseo:
-            agents:
+            workspace:
               - path: /tmp
             app:
               - path: /tmp

@@ -25,3 +25,18 @@ data:
         }
       }
     }
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paseo-git
+data:
+  gitconfig: |
+    [user]
+        useConfigOnly = true
+    [credential "https://github.com"]
+        helper =
+        helper = !gh auth git-credential
+    [init]
+        defaultBranch = main
