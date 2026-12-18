@@ -1,0 +1,23 @@
+# The sidecar discovers annotated Services and emits their endpoint override.
+# ExternalName keeps this monitor-only alias pointed at the GitHub Pages site.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keeb-test-monitor
+  annotations:
+    gatus.home-operations.com/enabled: "true"
+    gatus.home-operations.com/endpoint: |
+      name: keeb.test
+      group: Projects
+      url: https://keebs.j6n.dev
+      interval: 5m
+      conditions:
+        - "[STATUS] == 200"
+        - "[RESPONSE_TIME] < 2s"
+spec:
+  type: ExternalName
+  externalName: keebs.j6n.dev
+  ports:
+    - name: https
+      port: 443
+      protocol: TCP
