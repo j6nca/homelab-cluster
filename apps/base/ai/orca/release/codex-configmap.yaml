@@ -15,3 +15,7 @@ data:
     wire_api = "responses"
     requires_openai_auth = false
     supports_websockets = false
+  chatgpt.toml: |
+    model = "gpt-6.3-astra"
+    forced_login_method = "chatgpt"
+    cli_auth_credentials_store = "file"
