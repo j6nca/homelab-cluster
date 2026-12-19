@@ -65,6 +65,7 @@ spec:
                       [ ! -L /home/node/.codex-chatgpt ] || { echo "Refusing symlink: /home/node/.codex-chatgpt" >&2; exit 1; }
                       mkdir -p /home/node/.codex-chatgpt
                       chmod 700 /home/node/.codex-chatgpt
+                      [ ! -L /home/node/.codex-chatgpt/config.toml ] || { echo "Refusing symlink: Codex config" >&2; exit 1; }
                       if [ ! -e /home/node/.codex-chatgpt/config.toml ]; then
                         cp /codex-seed/chatgpt.toml /home/node/.codex-chatgpt/config.toml
                       fi
