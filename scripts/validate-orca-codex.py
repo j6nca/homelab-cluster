@@ -31,6 +31,9 @@ assert 'secretKeyRef' in env['LITELLM_API_KEY']['valueFrom']
 assert any(m['name'] == 'home' and m['mountPath'] == '/home/node' for m in container['volumeMounts'])
 assert any(v['name'] == 'home' and v['persistentVolumeClaim']['claimName'] == 'orca-home' for v in spec['volumes'])
 init = next(c for c in spec['initContainers'] if c['name'] == 'codex-config')
+assert any(m['name'] == 'home' and m['mountPath'] == '/home/node' for m in init['volumeMounts'])
+assert any(m['name'] == 'codex-config' and m['mountPath'] == '/codex-seed' and m['readOnly'] for m in init['volumeMounts'])
+assert any(v['name'] == 'codex-config' and v['configMap']['name'] == 'orca-codex' for v in spec['volumes'])
 assert 'chmod 700 /home/node/.codex-chatgpt' in init['args'][0]
 assert '[ ! -L /home/node/.codex-chatgpt/config.toml ]' in init['args'][0]
 assert 'cp /codex-seed/config.toml /home/node/.codex/config.toml' in init['args'][0]
