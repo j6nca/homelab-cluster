@@ -113,16 +113,25 @@ spec:
                     # The web interface is embedded in the binary, and nothing
                     # is written at runtime.
                     readOnlyRootFilesystem: true
+                  # Two directories under BEACON_CONFIG: Beacon reads every
+                  # *.yaml below it as one configuration and skips the dot
+                  # entries that ConfigMap and Secret volumes carry.
                   volumeMounts:
                     - name: config
-                      mountPath: /etc/beacon
+                      mountPath: /etc/beacon/files
+                      readOnly: true
+                    - name: auth
+                      mountPath: /etc/beacon/auth
                       readOnly: true
               volumes:
-                # Mounted as a directory: Beacon reads every *.yaml under it
-                # and skips the dot entries a ConfigMap volume carries.
                 - name: config
                   configMap:
                     name: beacon
+                # the `auth` block, with the client ID from 1Password
+                # (externalsecrets.yaml)
+                - name: auth
+                  secret:
+                    secretName: beacon-auth
 
     services:
       # Rendered as beacon-app
