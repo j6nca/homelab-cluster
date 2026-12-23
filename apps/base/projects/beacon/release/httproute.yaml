@@ -37,5 +37,5 @@ spec:
   - beacon.j6n.dev
   rules:
   - backendRefs:
-    - name: beacon
+    - name: beacon-app
       port: 8080
