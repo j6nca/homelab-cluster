@@ -70,7 +70,7 @@ spec:
                     - name: TZ
                       value: America/Toronto
                   envFrom:
-                    # BEACON_DATABASE_URL, BEACON_SOURCE_TOKEN,
+                    # BEACON_DATABASE_URL, PGPASSWORD, BEACON_SOURCE_TOKEN,
                     # BEACON_METRICS_TOKEN and BEACON_OIDC_CLIENT_SECRET
                     # (externalsecrets.yaml)
                     - secretRef:
