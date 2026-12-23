@@ -1,0 +1,116 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app beacon
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  interval: 15m
+  # components/postgres appends cnpg here
+  dependsOn: []
+  values:
+    defaultPodOptions:
+      securityContext:
+        # The image runs as the numeric distroless `nonroot` user and writes
+        # nothing to disk: everything it keeps is in Postgres.
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      beacon:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # Beacon keeps nothing in the process, and replicas claim their work
+        # in Postgres, so a rolling update never pages twice. One is enough
+        # for a homelab; more need no other change (docs/replicas.md).
+        replicas: 1
+        containers:
+          app:
+            image:
+              repository: ghcr.io/thanoslabs/beacon
+              tag: 0.10.0@sha256:2cfe052c4d2fcf337cc0a6a2327736e46b5e833e44c0d83e46e10f15ac6102f4
+            # `serve` applies pending migrations before it listens, under an
+            # advisory lock, so a rollout needs no separate migration job.
+            args:
+              - serve
+            env:
+              BEACON_CONFIG: /etc/beacon
+              BEACON_LISTEN_ADDRESS: ":8080"
+              TZ: America/Toronto
+            envFrom:
+              # BEACON_DATABASE_URL, BEACON_SOURCE_TOKEN, BEACON_METRICS_TOKEN
+              # and BEACON_OIDC_CLIENT_SECRET (externalsecrets.yaml)
+              - secretRef:
+                  name: *app
+            ports:
+              - containerPort: &port 8080
+                name: http
+                protocol: TCP
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 15
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    # Unlike /healthz this asks Postgres, so the pod leaves
+                    # the Service while it cannot store what Alertmanager
+                    # sends, and Alertmanager retries.
+                    path: /readyz
+                    port: *port
+                  periodSeconds: 10
+              # Migrations run before the server listens; on a cold start
+              # with a fresh database they can outlast the liveness window.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              # The web interface is embedded in the binary, and nothing is
+              # written at runtime.
+              readOnlyRootFilesystem: true
+
+    persistence:
+      # Mounted as a directory: Beacon reads every *.yaml under it and skips
+      # the dot entries a ConfigMap volume carries.
+      config:
+        type: configMap
+        name: *app
+        globalMounts:
+          - path: /etc/beacon
+            readOnly: true
+
+    service:
+      app:
+        ports:
+          http:
+            port: *port

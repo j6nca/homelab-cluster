@@ -1,0 +1,58 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/core/configmap_v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: &app beacon
+data:
+  # Beacon's configuration files: every *.yaml under --config is read as one
+  # configuration. Secrets are never written here; each is a reference to an
+  # environment variable that the `beacon` Secret fills (externalsecrets.yaml).
+  # https://github.com/thanoslabs/beacon/blob/main/docs/configuration.md
+  #
+  # Reloader restarts the pod when this changes. Beacon could reload in place
+  # on SIGHUP, but a restart is one mechanism for both this and the Secret.
+  beacon.yaml: |
+    sources:
+      # The vmalertmanager of victoria-metrics-k8s-stack sends every alert
+      # here as well as to its other receivers (continue: true), to
+      # /api/v1/ingest/alertmanager with this token.
+      - name: alertmanager
+        type: alertmanager
+        token: {env: BEACON_SOURCE_TOKEN}
+        # The rules of the stack use critical, warning, info and none.
+        severity:
+          label: severity
+          mapping:
+            critical: critical
+            warning: warning
+            info: info
+            none: info
+          default: warning
+
+    # No integrations yet: alerts are received, grouped and shown in the web
+    # interface, and nobody is paged. Paging needs a Slack or Discord
+    # integration, an escalation policy and a routing block; see
+    # docs/slack.md and docs/escalation.md in the Beacon repository.
+
+    auth:
+      # TLS terminates at cloudflare and the tunnel reaches envoy-external
+      # over plain http. Beacon builds its redirect URI and the Secure flag
+      # of its cookies from this address, not from the request, so no
+      # X-Forwarded-Proto rewrite is needed (unlike authentik).
+      public_url: https://beacon.j6n.dev
+      oidc:
+        # The Authentik application's slug is `beacon`; its provider must
+        # use the client ID `beacon` and the redirect URI
+        # https://beacon.j6n.dev/auth/callback.
+        issuer: https://auth.j6n.dev/application/o/beacon/
+        client_id: beacon
+        client_secret: {env: BEACON_OIDC_CLIENT_SECRET}
+        # Authentik puts the groups claim in the `profile` scope, which is
+        # requested by default.
+        groups_claim: groups
+      # Applied again at every sign-in, from the groups in that sign-in's
+      # token. Nobody outside these two groups can sign in.
+      roles:
+        admin: [beacon_admin]
+        member: [beacon_user]

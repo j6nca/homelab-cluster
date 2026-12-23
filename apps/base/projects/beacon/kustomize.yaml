@@ -1,0 +1,51 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app beacon
+  namespace: flux-system
+spec:
+  components:
+    # relative to spec.path below, not to this file
+    - ../../../../../components/postgres
+  postBuild:
+    substitute:
+      APP: *app
+      POSTGRES_REPLICAS: "1"
+      # Alerts, their timelines and notes are the only tables that grow.
+      # A homelab's worth of alerts is megabytes a year; this is sized for
+      # the provisioner, 3x on the longhorn pool at the default replica
+      # count.
+      POSTGRES_SIZE: 2Gi
+  targetNamespace: *app
+  commonMetadata:
+    labels:
+      service: *app
+  interval: 5m
+  path: ./apps/base/projects/beacon/release
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+# What lives in observability, beside vmagent and vmalertmanager: the scrape
+# with the metrics token, and the source token that vmalertmanager sends.
+# A Kustomization of its own because a Secret a pod mounts has to be in the
+# pod's namespace.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: beacon-monitoring
+  namespace: flux-system
+spec:
+  targetNamespace: observability
+  commonMetadata:
+    labels:
+      service: beacon
+  interval: 5m
+  path: ./apps/base/projects/beacon/monitoring
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
