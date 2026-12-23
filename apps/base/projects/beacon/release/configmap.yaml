@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/core/configmap_v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: &app beacon
+data:
+  # Beacon's configuration files: every *.yaml under --config (/etc/beacon,
+  # where this is mounted at files/ and the beacon-auth Secret at auth/) is
+  # read as one configuration. Secrets are never written here; each is a reference to an
+  # environment variable that the `beacon` Secret fills (externalsecrets.yaml).
+  # https://github.com/thanoslabs/beacon/blob/main/docs/configuration.md
+  #
+  # Reloader restarts the pod when this changes. Beacon could reload in place
+  # on SIGHUP, but a restart is one mechanism for both this and the Secret.
+  beacon.yaml: |
+    sources:
+      # The vmalertmanager of victoria-metrics-k8s-stack sends every alert
+      # here as well as to its other receivers (continue: true), to
+      # /api/v1/ingest/alertmanager with this token.
+      - name: alertmanager
+        type: alertmanager
+        token: {env: BEACON_SOURCE_TOKEN}
+        # The rules of the stack use critical, warning, info and none.
+        severity:
+          label: severity
+          mapping:
+            critical: critical
+            warning: warning
+            info: info
+            none: info
+          default: warning
+
+    # No integrations yet: alerts are received, grouped and shown in the web
+    # interface, and nobody is paged. Paging needs a Slack or Discord
+    # integration, an escalation policy and a routing block; see
+    # docs/slack.md and docs/escalation.md in the Beacon repository.
+
+    # The `auth` block is in auth.yaml, which the ExternalSecret beacon-auth
+    # renders (externalsecrets.yaml) because the client ID comes from the
+    # beacon-oidc item in 1Password. Beacon reads both files as one.

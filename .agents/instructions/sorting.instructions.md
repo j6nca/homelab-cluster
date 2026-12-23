@@ -20,87 +20,72 @@ Whenever asked to sort these files, follow these instructions:
   - `annotations`
   - `labels`
 
-## HelmRelease rules for app-template
+## HelmRelease rules for the generic chart
 
-This section gives instructions specifically for HelmReleases that are based on the `app-template` chart. In this repository, that is typically identified by `spec.chartRef.name: app-template`.
+This section gives instructions specifically for HelmReleases that are based on our `generic` chart. In this repository, that is identified by `spec.chart.spec.chart: generic` with `sourceRef.name: thanoslabs`. Its values are plain Kubernetes manifests, so most of their ordering follows the Kubernetes rules above.
 
 ### Sorting rules
 Whenever asked to sort these files, follow these instructions:
 
-- Whenever there is an `enabled` field, it should be the first field within its section, unless a more specific rule below dictates otherwise.
-
 - The items within the `spec` section should be sorted as follows:
-  - `chartRef`
+  - `chart`
   - `interval`
   - `dependsOn`
   - `install`
   - `upgrade`
   - `values`
 
+- Items within the `spec.chart.spec` section should be sorted as follows:
+  - `chart`
+  - `version`
+  - `sourceRef`
+
 - Items within the `spec.values` section should be sorted as follows:
-  - `defaultPodOptions` (if present)
-  - All sibling keys at the `spec.values` level should be sorted alphabetically (e.g., `controllers`, `persistence`, `route`, `service`)
+  - `metadata` (if present)
+  - All other sibling keys at the `spec.values` level should be sorted alphabetically (e.g., `configmaps`, `deployments`, `persistentVolumeClaims`, `services`)
 
-Note: Sibling keys within `persistence.*`, `service.*`, `route.*`, `configMaps.*`, etc. are NOT required to be sorted - only the keys within each individual item. For example, if `persistence` has `config`, `data`, and `tmpfs` as children, they can be in any order. Only the keys within `persistence.config`, `persistence.data`, etc. should be sorted.
+Note: The resource keys under each kind (e.g. `deployments.app`, `deployments.worker`) are NOT required to be sorted. Each resource is a Kubernetes manifest: `metadata` before `spec`, and the `metadata` order above.
 
-**Important:** The sorting rules apply to the HelmRelease structure itself. Do NOT sort arbitrary YAML content embedded within string fields (e.g., `configMap.data.*` values containing YAML configurations).
-
-### General pattern for section keys
-
-Unless a more specific rule applies, keys within any section should be ordered as:
-- `annotations` (if present)
-- `labels` (if present)
-- All other keys should be sorted alphabetically
+**Important:** The sorting rules apply to the HelmRelease structure itself. Do NOT sort arbitrary YAML content embedded within string fields (e.g., `configmaps.*.data.*` values containing YAML configurations).
 
 ### Detailed sorting rules for nested sections
 
-- Items within the `spec.values.controllers.*` sections should be sorted as follows:
-  - `type` (if present, always first)
-  - `annotations` (if present)
-  - `labels` (if present)
-  - Controller-specific fields such as `cronjob` or `statefulset` (if present)
-  - `pod`
-  - Any other fields should be sorted alphabetically, except the following fields which should come last (and in this order):
+- Items within a pod template `spec` (`deployments.*.spec.template.spec`, and the same in `statefulSets`, `jobs`, ...) should be sorted alphabetically, except the following fields which should come last (and in this order):
   - `initContainers` (if present)
   - `containers` (if present)
+  - `volumes` (if present)
 
-- Items within `spec.values.controllers.*.containers.*` sections should be sorted as follows:
+- Items within each entry of `containers` and `initContainers` should be sorted as follows:
+  - `name`
   - `image`
   - Any other fields should be added next in alphabetical order.
 
-- Items within `spec.values.controllers.*.containers.resources` and `spec.values.controllers.*.initContainers.resources` sections should be sorted as follows:
+- Items within `resources` sections of containers should be sorted as follows:
   - `requests`
   - `limits`
 
-- Items within `spec.values.service.*` sections should be sorted as follows:
+- Items within a Service's `spec` should be sorted as follows:
   - `type` (if present)
-  - `annotations` (if present)
-  - `labels` (if present)
   - Any other fields should be added next in alphabetical order.
-
-- Items within `persistence.*` sections should be sorted as follows:
-  - `type` (if present)
-  - `annotations` (if present)
-  - `labels` (if present)
-  - Any other fields should be sorted alphabetically, except the following fields which should come last (and in this order):
-  - `globalMounts` (if present)
-  - `advancedMounts` (if present)
 
 ### Quick reference
 
-**Before sorting, verify the chart is app-template based:**
-1. Check for `spec.chartRef.name: app-template`.
-2. If not app-template, do not apply these sorting rules
+**Before sorting, verify the chart is the generic chart:**
+1. Check for `spec.chart.spec.chart: generic` from the `thanoslabs` `HelmRepository`.
+2. If not, do not apply these sorting rules.
 
 **Decision tree for sorting HelmRelease fields:**
 
 ```
 At spec.values level?
-  → Yes: defaultPodOptions first (if present), then alphabetical
-  
-Within controllers.*.containers.* or .initContainers.*?
-  → Yes: image first, then alphabetical
-  
-Within persistence.*, service.*, etc. siblings?
-  → No: Do not sort siblings (e.g., persistence.config vs persistence.data order doesn't matter)
-  → Yes: Sort keys within each item (type → annotations → labels → alphabetical)
+  → Yes: metadata first (if present), then alphabetical
+
+Within a container or init container?
+  → Yes: name, image, then alphabetical
+
+Within a pod template spec?
+  → Yes: alphabetical, then initContainers, containers, volumes last
+
+Resource keys under a kind (deployments.app vs deployments.worker)?
+  → Do not sort them; sort the keys within each manifest
+```

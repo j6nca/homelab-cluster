@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/operator.victoriametrics.com/vmservicescrape_v1beta1.json
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: &app beacon
+spec:
+  endpoints:
+  - honorLabels: true
+    interval: 1m
+    path: /metrics
+    port: http
+    scheme: http
+    scrapeTimeout: 30s
+    # Beacon answers 401 without it (BEACON_METRICS_TOKEN).
+    bearerTokenSecret:
+      name: beacon-metrics
+      key: token
+  jobLabel: *app
+  namespaceSelector:
+    matchNames:
+    - *app
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: *app
+      app.kubernetes.io/name: *app

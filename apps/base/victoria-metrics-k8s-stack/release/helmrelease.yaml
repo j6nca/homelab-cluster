@@ -80,6 +80,20 @@ spec:
           cluster: homelab
     alertmanager:
       enabled: true
+      spec:
+        # The token of Beacon's `alertmanager` source, for the beacon
+        # receiver below. Optional on purpose: if the Secret is missing,
+        # only deliveries to Beacon fail, rather than the whole
+        # Alertmanager sitting in ContainerCreating.
+        volumes:
+          - name: beacon-token
+            secret:
+              secretName: beacon-alertmanager
+              optional: true
+        volumeMounts:
+          - name: beacon-token
+            mountPath: /etc/vm/beacon
+            readOnly: true
       # The chart default is a bare blackhole receiver: nothing here notified
       # anything, and Karma reads alerts from the Alertmanager API rather than
       # from a receiver. Spelled out so adding a second receiver is a diff
@@ -101,6 +115,11 @@ spec:
             # the notification path.
             - receiver: dossier
               continue: true
+            # Beacon gets a copy of every alert on the same terms as Dossier:
+            # continue: true, so it is additive and nothing below depends on
+            # it.
+            - receiver: beacon
+              continue: true
         receivers:
           - name: blackhole
           - name: dossier
@@ -110,6 +129,21 @@ spec:
               # incident stays open forever.
               - url: http://dossier.dossier:8080/webhook/alertmanager
                 send_resolved: true
+          - name: beacon
+            webhook_configs:
+              # The path ends in the name of the source in Beacon's
+              # configuration. send_resolved is how Beacon learns an alert
+              # is over, and max_alerts stays 0 (all) because an alert left
+              # out of a notification never reaches Beacon.
+              - url: http://beacon-app.beacon:8080/api/v1/ingest/alertmanager
+                send_resolved: true
+                max_alerts: 0
+                http_config:
+                  authorization:
+                    type: Bearer
+                    # read at every request, so a rotated token needs no
+                    # restart of Alertmanager
+                    credentials_file: /etc/vm/beacon/token
     # Deploy operator separately
     victoria-metrics-operator:
       enabled: false

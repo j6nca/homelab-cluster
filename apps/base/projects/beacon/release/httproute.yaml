@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/gateway.networking.k8s.io/httproute_v1.json
+#
+# External, unlike dossier: Beacon refuses an http public URL for anything
+# but localhost, because its session cookie would then go out unprotected,
+# and the only https in front of the cluster is cloudflare's for *.j6n.dev.
+# That is safe because Beacon is closed by default: every API route needs a
+# session or an API token, the ingest route needs the source's token, and
+# /metrics needs the metrics token. The page itself is public and holds
+# nothing of this install; it asks the API.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: beacon-external
+  annotations:
+    gatus.home-operations.com/enabled: "true"
+    # Discovered by homepage from this route; group mirrors the gatus
+    # endpoint below, so the two dashboards stay in step.
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: Beacon
+    gethomepage.dev/group: Observability
+    gethomepage.dev/icon: mdi-fire
+    gethomepage.dev/href: https://beacon.j6n.dev
+    # Without this homepage looks for app.kubernetes.io/name=<the
+    # display name above> and renders 'not found' when it misses.
+    gethomepage.dev/pod-selector: app.kubernetes.io/instance=beacon
+    # /readyz rather than /: it asks Postgres, so a Beacon that cannot store
+    # alerts shows as down. The group overrides the gateway's External.
+    gatus.home-operations.com/endpoint: |
+      group: Observability
+      url: https://beacon.j6n.dev/readyz
+spec:
+  parentRefs:
+  - name: envoy-external
+    namespace: network
+  hostnames:
+  - beacon.j6n.dev
+  rules:
+  - backendRefs:
+    - name: beacon-app
+      port: 8080

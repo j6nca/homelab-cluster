@@ -1,0 +1,148 @@
+---
+# yaml-language-server: $schema=https://thanoslabs.github.io/k8s-schemas/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: beacon
+spec:
+  chart:
+    spec:
+      chart: generic
+      version: 0.4.1
+      sourceRef:
+        kind: HelmRepository
+        name: thanoslabs
+        namespace: flux-system
+  interval: 15m
+  # components/postgres appends cnpg here
+  dependsOn: []
+  values:
+    # The chart adds no labels of its own; the Service, the scrape and the
+    # homepage pod-selector all select on these.
+    metadata:
+      labels:
+        app.kubernetes.io/name: beacon
+        app.kubernetes.io/instance: beacon
+
+    deployments:
+      # Rendered as beacon-app
+      app:
+        metadata:
+          annotations:
+            reloader.stakater.com/auto: "true"
+        spec:
+          # Beacon keeps nothing in the process, and replicas claim their
+          # work in Postgres, so a rolling update never pages twice. One is
+          # enough for a homelab; more need no other change (docs/replicas.md).
+          replicas: 1
+          selector:
+            matchLabels:
+              app.kubernetes.io/name: beacon
+              app.kubernetes.io/instance: beacon
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: beacon
+                app.kubernetes.io/instance: beacon
+            spec:
+              automountServiceAccountToken: false
+              securityContext:
+                # The image runs as the numeric distroless `nonroot` user and
+                # writes nothing to disk: everything it keeps is in Postgres.
+                runAsUser: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+                - name: beacon
+                  image: ghcr.io/thanoslabs/beacon:0.10.0@sha256:2cfe052c4d2fcf337cc0a6a2327736e46b5e833e44c0d83e46e10f15ac6102f4
+                  imagePullPolicy: IfNotPresent
+                  # `serve` applies pending migrations before it listens,
+                  # under an advisory lock, so a rollout needs no separate
+                  # migration job.
+                  args: ["serve"]
+                  env:
+                    - name: BEACON_CONFIG
+                      value: /etc/beacon
+                    - name: BEACON_LISTEN_ADDRESS
+                      value: ":8080"
+                    - name: TZ
+                      value: America/Toronto
+                  envFrom:
+                    # BEACON_DATABASE_URL, PGPASSWORD, BEACON_SOURCE_TOKEN,
+                    # BEACON_METRICS_TOKEN and BEACON_OIDC_CLIENT_SECRET
+                    # (externalsecrets.yaml)
+                    - secretRef:
+                        name: beacon
+                  ports:
+                    - name: http
+                      containerPort: 8080
+                      protocol: TCP
+                  # Migrations run before the server listens; on a cold start
+                  # with a fresh database they can outlast the liveness window.
+                  startupProbe:
+                    httpGet:
+                      path: /healthz
+                      port: http
+                    periodSeconds: 5
+                    failureThreshold: 60
+                  livenessProbe:
+                    httpGet:
+                      path: /healthz
+                      port: http
+                    periodSeconds: 15
+                  readinessProbe:
+                    httpGet:
+                      # Unlike /healthz this asks Postgres, so the pod leaves
+                      # the Service while it cannot store what Alertmanager
+                      # sends, and Alertmanager retries.
+                      path: /readyz
+                      port: http
+                    periodSeconds: 10
+                  resources:
+                    requests:
+                      cpu: 10m
+                      memory: 64Mi
+                    limits:
+                      memory: 256Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: [ALL]
+                    # The web interface is embedded in the binary, and nothing
+                    # is written at runtime.
+                    readOnlyRootFilesystem: true
+                  # Two directories under BEACON_CONFIG: Beacon reads every
+                  # *.yaml below it as one configuration and skips the dot
+                  # entries that ConfigMap and Secret volumes carry.
+                  volumeMounts:
+                    - name: config
+                      mountPath: /etc/beacon/files
+                      readOnly: true
+                    - name: auth
+                      mountPath: /etc/beacon/auth
+                      readOnly: true
+              volumes:
+                - name: config
+                  configMap:
+                    name: beacon
+                # the `auth` block, with the client ID from 1Password
+                # (externalsecrets.yaml)
+                - name: auth
+                  secret:
+                    secretName: beacon-auth
+
+    services:
+      # Rendered as beacon-app
+      app:
+        spec:
+          type: ClusterIP
+          selector:
+            app.kubernetes.io/name: beacon
+            app.kubernetes.io/instance: beacon
+          ports:
+            - name: http
+              port: 8080
+              targetPort: http
+              protocol: TCP
