@@ -9,19 +9,21 @@ spec:
   config:
     server:
       root_url: "http://grafana.j6n.internal"
-    # OIDC
+    # Sign in with the grafana-admin credentials while OIDC is off.
     auth:
-      signout_redirect_url: "https://auth.j6n.ca/application/o/grafana/end-session/"
-      disable_login_form: "true"
+      disable_login_form: "false"
       oauth_allow_insecure_email_lookup: "true"
 
+    # Off until Authentik has a grafana application. To re-enable, set this to
+    # true and restore signout_redirect_url
+    # (https://auth.j6n.dev/application/o/grafana/end-session/) under auth.
     auth.generic_oauth:
       name: "authentik"
-      enabled: "true"
+      enabled: "false"
       scopes: "openid email profile"
-      auth_url: "https://auth.j6n.ca/application/o/authorize/"
-      token_url: "https://auth.j6n.ca/application/o/token/"
-      api_url: "https://auth.j6n.ca/application/o/userinfo/"
+      auth_url: "https://auth.j6n.dev/application/o/authorize/"
+      token_url: "https://auth.j6n.dev/application/o/token/"
+      api_url: "https://auth.j6n.dev/application/o/userinfo/"
       # Map user groups to Grafana roles
       role_attribute_path: "contains(groups[*], 'grafana_admin') && 'Admin' || contains(groups[*], 'grafana_editor') && 'Editor' || 'Viewer'"
     # Enable public viewer
