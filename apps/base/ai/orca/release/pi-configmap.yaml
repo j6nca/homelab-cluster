@@ -7,7 +7,7 @@ data:
     {
       "providers": {
         "litellm": {
-          "name": "LiteLLM (subscription)",
+          "name": "LiteLLM (local + subscription)",
           "baseUrl": "http://litellm.litellm.svc.cluster.local:4000/v1",
           "api": "openai-responses",
           "apiKey": "$LITELLM_API_KEY",
@@ -44,6 +44,30 @@ data:
               "input": [
                 "text"
               ]
+            },
+            {
+              "id": "lemonade/qwen4-35b-a3b",
+              "name": "Qwen4 35B A3B (local)",
+              "api": "openai-completions",
+              "reasoning": true,
+              "input": [
+                "text",
+                "image"
+              ],
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "contextWindow": 131072,
+              "maxTokens": 16384,
+              "compat": {
+                "supportsStore": false,
+                "supportsDeveloperRole": false,
+                "supportsReasoningEffort": false,
+                "maxTokensField": "max_tokens"
+              }
             }
           ]
         }

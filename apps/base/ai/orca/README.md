@@ -63,13 +63,23 @@ persistent home volume.
 
 ## Pi via LiteLLM (preferred)
 
-Select Pi and the system-default account in Orca, then choose the LiteLLM provider and GPT-6.2 Sol. The catalog is mounted read-only; restart the pod after catalog changes. Default settings are seeded only if absent. Existing settings and Codex configuration are preserved. Pi uses the existing scoped LITELLM_API_KEY and the Responses API. No native OpenAI login is needed. Pi does not provide Codex-equivalent command sandboxing; keep credentials scoped and use trusted projects only.
+Select Pi and the system-default account in Orca, then choose LiteLLM (local + subscription). Choose **Qwen4 35B A3B (local)** for inference on the AI node, or GPT-6.2 Sol (and the other GPT subscription models) for hosted inference. Both use the existing scoped `LITELLM_API_KEY` and the in-cluster LiteLLM endpoint. The GPT models use the Responses API; local Qwen4 overrides this per model to Chat Completions. Qwen4 is configured with a 131,072-token context and a 16,384-token completion limit; thinking uses the server's default behavior rather than OpenAI reasoning-effort levels.
+
+The `litellm-orca` virtual key must permit `lemonade/qwen4-35b-a3b` in addition to the intended GPT models. If it has a model allowlist, update the existing key in the LiteLLM admin UI; no new secret or master key is required. Qwen3.8 is intentionally not listed because Lemonade pins Qwen4 and supports only one loaded model; it is a manual rollback route.
+
+The catalog is mounted read-only via subPath. Reloader should restart the Orca pod when the ConfigMap changes; if it does not, restart the deployment during an idle window. Default settings are seeded only if absent, so existing settings and the Codex default remain unchanged. No native OpenAI login is needed for Pi. Pi does not provide Codex-equivalent command sandboxing; keep credentials scoped and use trusted projects only.
 
 Smoke test (after checking the key and rollout):
 ```sh
 kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && pi --provider litellm --model chatgpt/gpt-6.2-sol -p "Reply with OK only; do not modify files."'
 ```
-Validate streaming, tool calls, Orca account selection and model availability before attaching projects.
+For Qwen4, verify the same virtual key sees the local alias and test Pi directly:
+```sh
+kubectl -n orca exec deployment/orca-app -c orca -- sh -c 'curl -fsS -H "Authorization: Bearer $LITELLM_API_KEY" http://litellm.litellm.svc.cluster.local:4000/v1/models | jq -e ".data | any(.id == \"lemonade/qwen4-35b-a3b\")"'
+kubectl -n orca exec deployment/orca-app -c orca -- sh -c 'cd /workspace && pi --provider litellm --model lemonade/qwen4-35b-a3b -p "Reply with OK only; do not modify files."'
+```
+
+Validate streaming, a harmless tool call, Orca account selection, and both local and subscription model availability before attaching projects. A 401/403 or missing Qwen entry in the API listing points to virtual-key scope, proxy access, or the live LiteLLM catalog, rather than the Pi catalog.
 
 ## Software factory bots
 
