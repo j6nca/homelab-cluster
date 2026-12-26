@@ -74,3 +74,74 @@ Validate streaming, tool calls, Orca account selection and model availability be
 ## Software factory bots
 
 The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and production delivery are documented in [bots/README.md](bots/README.md).
+
+## Ejentchi — read-only agent companion
+
+Dashboard: http://ejentchi.j6n.internal. For a dedicated display use
+http://ejentchi.j6n.internal/?view=companion. The HTTPRoute attaches only to
+`envoy-internal`; external-dns's existing UniFi provider creates the internal
+DNS record. Homepage and Gatus discover the route via annotations. Gatus
+checks web liveness, not the Orca observation status.
+
+Both containers use the immutable multi-architecture digest from
+[Ejentchi 0.0.4](https://github.com/thanoslabs/ejentchi/releases/tag/0.0.4).
+**Before merging:** make the GHCR package public (or arrange a separately
+approved authenticated image-pull configuration). This rollout assumes a public
+package and adds no pull secret. Making the source repository public is not
+enough. Verify an anonymous pull of the exact pinned image; for example,
+from a machine with Docker, using an empty Docker config:
+
+```sh
+config="$(mktemp -d)"
+DOCKER_CONFIG="$config" docker pull ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+rm -rf "$config"
+```
+
+Confirm the command reports a successful pull before proceeding. Optionally
+verify node-level pull access with an expendable pod in the `orca` namespace:
+
+```sh
+kubectl -n orca run ejentchi-image-preflight --restart=Never --image-pull-policy=Always \
+  --image=ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497 --command -- node --version
+kubectl -n orca wait --for=jsonpath='{.status.phase}'=Succeeded pod/ejentchi-image-preflight --timeout=120s
+kubectl -n orca delete pod ejentchi-image-preflight
+```
+
+The two sidecars share Orca's network namespace. The trusted collector (UID
+1000, owner-level Orca socket credential) mounts only the private Orca profile
+read-only, calls the fixed local worktree snapshot RPC, and writes scrubbed
+observations to a size-limited emptyDir. The web container (UID 10001, no Orca
+profile, workspace, service-account token, or credentials) reads that volume
+read-only. It accepts GET/HEAD only, checks an exact Host allowlist, has no
+public route, and cannot execute agents. Project names remain pseudonymous by
+default. Neither sidecar sends browser commands to Orca. The collector's RPC
+token is **not** read-only; only the collector implementation is. Use trusted
+LAN/VPN access: no additional network isolation or dashboard authentication is
+assumed.
+
+This changes the existing Recreate pod template, so plan **one Orca restart**
+when no critical sessions are active. An unpullable image would block the
+replacement pod; an unavailable observation must not fail the web liveness
+probe. No changes to existing PVCs, persistent credentials or Orca's original
+service are required. The existing profile directory is made owner-only before
+mounting its subPath; no runtime metadata contents are modified.
+
+After verifying the image pull and merging:
+
+```sh
+kubectl -n orca rollout status deployment/orca-app --timeout=300s
+kubectl -n orca get pods,svc,httproute
+kubectl -n orca logs deployment/orca-app -c ejentchi-collector
+kubectl -n orca describe httproute ejentchi-internal
+curl -fsS http://ejentchi.j6n.internal/healthz
+curl -fsS http://ejentchi.j6n.internal/api/snapshot |
+  jq '{mode, connected:.snapshot.connected, partial:.snapshot.partial, sessions:(.snapshot.workloads|length)}'
+```
+
+Verify the running Orca version against the source-audited v1.4.302, and
+compare workload counts when a harmless test agent works, waits, and completes.
+Check that observation loss never reports a false idle. If the collector remains
+unavailable, verify the actual profile path, socket location and owner-only
+permissions without printing raw metadata, tokens or RPC responses. Roll back
+by reverting the sidecar, snapshot volume, Service and HTTPRoute changes in
+GitOps; Orca's persistent data remains intact.

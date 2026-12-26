@@ -30,6 +30,8 @@ spec:
             metadata:
               labels:
                 app.kubernetes.io/name: orca
+              annotations:
+                kubectl.kubernetes.io/default-container: orca
             spec:
               automountServiceAccountToken: false
               securityContext:
@@ -47,6 +49,13 @@ spec:
                   args:
                     - |
                       umask 077
+                      # Ejentchi mounts just Orca's local runtime profile read-only.
+                      # Reject symlinks and keep the profile root owner-only.
+                      for dir in /home/node/.config /home/node/.config/orca; do
+                        [ ! -L "$dir" ] || { echo "Refusing symlink: $dir" >&2; exit 1; }
+                        mkdir -p "$dir"
+                      done
+                      chmod 0700 /home/node/.config/orca
                       # File mount targets must exist without replacing PVC-owned state.
                       for dir in /home/node/.orca /home/node/.orca/bots /home/node/.orca/bots/planner /home/node/.orca/bots/reviewer; do
                         [ ! -L "$dir" ] || { echo "Refusing symlink: $dir" >&2; exit 1; }
@@ -156,7 +165,81 @@ spec:
                       mountPath: /workspace
                     - name: tmp
                       mountPath: /tmp
+                # The collector alone can see the owner-authenticated local
+                # RPC socket. The web container sees only sanitized snapshots.
+                - name: ejentchi-collector
+                  image: ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+                  imagePullPolicy: IfNotPresent
+                  command: ["node", "collector.mjs"]
+                  env:
+                    - name: ORCA_PROFILE
+                      value: /home/node/.config/orca
+                    - name: EJENTCHI_SNAPSHOT
+                      value: /run/ejentchi/snapshot.json
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+                  resources:
+                    requests:
+                      cpu: 25m
+                      memory: 48Mi
+                    limits:
+                      memory: 192Mi
+                  volumeMounts:
+                    - name: home
+                      mountPath: /home/node/.config/orca
+                      subPath: .config/orca
+                      readOnly: true
+                    - name: ejentchi-snapshot
+                      mountPath: /run/ejentchi
+                - name: ejentchi
+                  image: ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+                  imagePullPolicy: IfNotPresent
+                  env:
+                    - name: HOST
+                      value: 0.0.0.0
+                    - name: PORT
+                      value: "8080"
+                    - name: EJENTCHI_MODE
+                      value: orca
+                    - name: EJENTCHI_ALLOWED_HOSTS
+                      value: ejentchi.j6n.internal
+                    - name: EJENTCHI_SNAPSHOT
+                      value: /run/ejentchi/snapshot.json
+                  ports:
+                    - name: ejentchi
+                      containerPort: 8080
+                  securityContext:
+                    runAsUser: 10001
+                    runAsGroup: 10001
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+                  # Readiness of Orca must not depend on observation health.
+                  livenessProbe:
+                    httpGet:
+                      path: /healthz
+                      port: ejentchi
+                    initialDelaySeconds: 10
+                    periodSeconds: 30
+                    failureThreshold: 3
+                  resources:
+                    requests:
+                      cpu: 10m
+                      memory: 32Mi
+                    limits:
+                      memory: 128Mi
+                  volumeMounts:
+                    - name: ejentchi-snapshot
+                      mountPath: /run/ejentchi
+                      readOnly: true
               volumes:
+                - name: ejentchi-snapshot
+                  emptyDir:
+                    sizeLimit: 4Mi
                 - name: pi-models
                   configMap:
                     name: orca-pi
@@ -200,4 +283,14 @@ spec:
             - name: http
               port: 6768
               targetPort: http
+              protocol: TCP
+      ejentchi:
+        spec:
+          type: ClusterIP
+          selector:
+            app.kubernetes.io/name: orca
+          ports:
+            - name: http
+              port: 8080
+              targetPort: ejentchi
               protocol: TCP
