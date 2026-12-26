@@ -168,7 +168,7 @@ spec:
                 # The collector alone can see the owner-authenticated local
                 # RPC socket. The web container sees only sanitized snapshots.
                 - name: ejentchi-collector
-                  image: ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+                  image: ghcr.io/thanoslabs/ejentchi:0.0.6@sha256:9caa2f5e7934687eb303c5009f58f307757b58d0f626b5028e00ebf412fe3579
                   imagePullPolicy: IfNotPresent
                   command: ["node", "collector.mjs"]
                   env:
@@ -195,7 +195,7 @@ spec:
                     - name: ejentchi-snapshot
                       mountPath: /run/ejentchi
                 - name: ejentchi
-                  image: ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+                  image: ghcr.io/thanoslabs/ejentchi:0.0.6@sha256:9caa2f5e7934687eb303c5009f58f307757b58d0f626b5028e00ebf412fe3579
                   imagePullPolicy: IfNotPresent
                   env:
                     - name: HOST
