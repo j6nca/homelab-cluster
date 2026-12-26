@@ -17,19 +17,59 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           config:
+            # Match the app image so the init can use the same PyYAML runtime.
             image:
-              repository: busybox
-              tag: latest
+              repository: &image_repo nousresearch/hermes-agent
+              tag: &image_tag v2026.5.16@sha256:b6e41c155d6bfce5ad83c5d0fec670086db8a43250e4511c9474134be5482d33
             command:
-              - sh
+              - /opt/hermes/.venv/bin/python
               - -c
-              - cp /tmp/config.yaml /opt/data/config.yaml
-              - chown 10000:10000 /opt/data/config.yaml
+              - |
+                from pathlib import Path
+                import os
+                import tempfile
+                import yaml
+
+                source = Path("/tmp/config.yaml")
+                desired = yaml.safe_load(source.read_text())
+                root = Path("/opt/data")
+                profile = root / "profiles" / "jade"
+                profile.mkdir(parents=True, exist_ok=True)
+
+                # The root config was already Git-managed. Jade has a separate
+                # config; keep its existing non-inference settings and state.
+                def write_atomic(path, data):
+                    with tempfile.NamedTemporaryFile(
+                        mode="w", dir=path.parent, delete=False
+                    ) as temporary:
+                        temporary.write(data)
+                    os.replace(temporary.name, path)
+
+                write_atomic(root / "config.yaml", source.read_text())
+                jade_config = profile / "config.yaml"
+                if jade_config.exists():
+                    jade = yaml.safe_load(jade_config.read_text()) or {}
+                    for key in ("model", "providers", "fallback_providers"):
+                        jade[key] = desired[key]
+                    jade.pop("custom_providers", None)
+                    # Keep auxiliary timeouts/concurrency, but retire any
+                    # direct or paid model overrides in this profile.
+                    auxiliary = jade.get("auxiliary") or {}
+                    for task, route in desired["auxiliary"].items():
+                        settings = auxiliary.get(task) or {}
+                        for key in ("base_url", "api_key", "extra_body"):
+                            settings.pop(key, None)
+                        settings.update(route)
+                        auxiliary[task] = settings
+                    jade["auxiliary"] = auxiliary
+                    write_atomic(jade_config, yaml.safe_dump(jade, sort_keys=False))
+                else:
+                    write_atomic(jade_config, source.read_text())
         containers:
           app:
             image:
-              repository: &image_repo nousresearch/hermes-agent
-              tag: &image_tag v2026.5.16
+              repository: *image_repo
+              tag: *image_tag
             env:
               TZ: &tz America/Toronto
               API_SERVER_ENABLED: "true"
