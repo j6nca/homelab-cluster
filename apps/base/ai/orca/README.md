@@ -74,3 +74,59 @@ Validate streaming, tool calls, Orca account selection and model availability be
 ## Software factory bots
 
 The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and production delivery are documented in [bots/README.md](bots/README.md).
+
+
+## Ejentchi — read-only agent companion
+
+Internal dashboard: http://ejentchi.j6n.internal. The candidate image was built
+and pushed by [Ejentchi's Container workflow](https://github.com/thanoslabs/ejentchi/actions/runs/51870108618)
+and is pinned to its verified multi-architecture index digest. Review and merge
+[Ejentchi PR #2](https://github.com/thanoslabs/ejentchi/pull/2) first.
+
+**Rollout prerequisite:** the package was published from a private repository.
+Confirm the cluster can pull the exact image before merging this change.
+The manifest expects an `orca/ejentchi-ghcr` Secret of type
+`kubernetes.io/dockerconfigjson`, provisioned separately through the
+cluster's 1Password/ExternalSecret pattern (or remove that reference if
+node-level authenticated pulls have already been verified). Use a package
+read-only credential with access to the Ejentchi package; never reuse Orca's
+agent credentials or commit registry credentials. Confirm pull access using
+an expendable preflight pod with that image and pull secret, then delete the
+preflight pod. Do not make the package public without an explicit decision.
+
+The two containers share Orca's pod and therefore its network namespace.
+The trusted collector (UID 1000, owner-level Orca socket credential) mounts
+only the private Orca profile read-only, calls the fixed local worktree
+snapshot RPC, and writes scrubbed observations to a size-limited emptyDir.
+The web container (UID 10001, no Orca profile, workspace, service-account
+token, or credentials) reads that volume read-only. It serves GET/HEAD only,
+with an exact allowed Host and no public route. Neither sidecar modifies
+Orca work or accepts browser commands. The collector's RPC token itself is
+**not** read-only; only the collector implementation is. Keep the image
+and trusted runtime owner isolated from untrusted code. No additional
+network policy or authentication is assumed; use trusted LAN/VPN access.
+
+This changes the existing Recreate pod template. Schedule the single Orca
+restart around agent activity; an unpullable/broken sidecar may prevent the
+pod from becoming ready. No new PVCs or changes to existing PVC sizes.
+
+After pull access is confirmed and the PR merged:
+
+```sh
+kubectl -n orca rollout status deployment/orca-app --timeout=300s
+kubectl -n orca get pods,svc,httproute
+kubectl -n orca logs deployment/orca-app -c ejentchi-collector
+kubectl -n orca describe httproute ejentchi-internal
+curl -fsS http://ejentchi.j6n.internal/healthz
+curl -fsS http://ejentchi.j6n.internal/api/snapshot |
+  jq '{mode, connected:.snapshot.connected, partial:.snapshot.partial, sessions:(.snapshot.workloads|length)}'
+```
+
+Confirm the running Orca version matches the source-audited v1.4.302,
+the dashboard changes while a harmless test agent works/waits/completes,
+and the disconnected state never shows a false idle. Collector logs contain
+only coarse observation status; never print the upstream metadata/token or
+raw worktree RPC response. If the collector stays unavailable, check the
+actual profile path and owner-only permissions without dumping metadata.
+Roll back the sidecar containers, snapshot volume, Service and Route if
+needed; Orca's persistent data remains intact.
