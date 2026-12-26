@@ -14,7 +14,9 @@ data:
     providers:
       litellm:
         api: http://litellm.litellm.svc.cluster.local:4000/v1
-        key_env: LITELLM_API_KEY
+        # Dedicated Kubernetes binding; older profile .env files may define
+        # LITELLM_API_KEY and Hermes loads those over inherited variables.
+        key_env: HERMES_MANAGED_LITELLM_API_KEY
         transport: chat_completions
     fallback_providers: []
     # Explicitly keep auxiliary inference on the same route (including vision
