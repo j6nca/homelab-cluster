@@ -15,12 +15,13 @@ data:
           "apiKey": "$LITELLM_API_KEY",
           "authHeader": true,
           "models": [
-            { "id": "hypercharm/qwen3.8-max", "name": "Qwen 3.8 Max" },
-            { "id": "hypercharm/qwen3.8-flash", "name": "Qwen 3.8 Flash" },
-            { "id": "hypercharm/kimi-k2.7-code", "name": "Kimi K2.7 Code" },
-            { "id": "hypercharm/glm-5.3", "name": "GLM 5.3" },
-            { "id": "hypercharm/deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash" },
-            { "id": "hypercharm/minimax-m3", "name": "MiniMax M3" }
+            {
+              "id": "lemonade/qwen4-35b-a3b",
+              "name": "Qwen4 35B A3B (local)",
+              "contextWindow": 131072,
+              "reasoning": true,
+              "input": ["text", "image"]
+            }
           ]
         }
       }

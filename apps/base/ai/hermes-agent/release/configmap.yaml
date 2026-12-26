@@ -5,20 +5,33 @@ metadata:
   name: &app hermes-agent
 data:
   config.yaml: |
-    # Model names are litellm's `model_name` values, not the upstream provider's
-    # — litellm exposes MiniMax as a bare `MiniMax-M3`, so the old
-    # `minimax/MiniMax-M3` would 400 as an unknown model here.
-    model: litellm/MiniMax-M3
+    # Use the exact LiteLLM model alias, not its upstream model id or a
+    # provider-prefixed shorthand. All inference uses the cluster gateway.
+    model:
+      default: lemonade/qwen4-35b-a3b
+      provider: custom:litellm
+      context_length: 131072
     providers:
-      # The upstream MiniMax key now lives only in the litellm secret; this app
-      # holds a litellm virtual key so its spend is attributable in litellm's
-      # own logs. litellm deliberately exposes no model that routes back here,
-      # which is what keeps this from being able to loop.
       litellm:
-        api_key: ${LITELLM_API_KEY}
-        base_url: http://litellm.litellm:4000/v1
-      local:
-        base_url: ${OLLAMA_URL}
+        api: http://litellm.litellm.svc.cluster.local:4000/v1
+        key_env: LITELLM_API_KEY
+        transport: chat_completions
+    fallback_providers: []
+    # Explicitly keep auxiliary inference on the same route (including vision
+    # and compression) rather than auto-discovering old cloud credentials.
+    auxiliary:
+      vision: &local_model
+        provider: custom:litellm
+        model: lemonade/qwen4-35b-a3b
+      web_extract: *local_model
+      compression: *local_model
+      session_search: *local_model
+      skills_hub: *local_model
+      approval: *local_model
+      mcp: *local_model
+      title_generation: *local_model
+      triage_specifier: *local_model
+      curator: *local_model
     terminal:
       backend: local
       timeout: 180

@@ -9,6 +9,8 @@ spec:
   commonMetadata:
     labels:
       service: *app
+  dependsOn:
+    - name: litellm
   interval: 5m
   path: ./apps/base/ai/hermes-agent/release
   prune: true

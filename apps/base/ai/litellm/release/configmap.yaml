@@ -42,173 +42,33 @@ data:
         litellm_params:
           model: chatgpt/gpt-5.3-codex
 
-      # --- standalone providers (parity with Bifrost) ---
-      # Subscription lapses 2026-09-30. Kept until then; when it goes, drop
-      # these two entries, the fast-pool member below, and MINIMAX_API_KEY
-      # from externalsecrets.yaml.
-      #
-      # api.minimaxi.chat, not api.minimax.chat -- note the i. They are two
-      # separate deployments, international and mainland China, with separate
-      # account systems, so a key issued on one is not a key on the other.
-      # The China host answers a valid international key with
-      # "invalid api key (2049)", which reads as a dead credential and sent
-      # this in the wrong direction once already: the key was fine, the host
-      # was wrong.
-      - model_name: MiniMax-M3
-        litellm_params:
-          model: openai/MiniMax-M3
-          api_base: https://api.minimaxi.chat/v1
-          api_key: os.environ/MINIMAX_API_KEY
-
-      # Vision model. Only openclaw asked for it, but it has to be listed here
-      # to survive openclaw moving off its direct MiniMax provider.
-      - model_name: MiniMax-VL-01
-        litellm_params:
-          model: openai/MiniMax-VL-01
-          api_base: https://api.minimaxi.chat/v1
-          api_key: os.environ/MINIMAX_API_KEY
-
       # hermes-agent is deliberately absent: it is a client of this proxy, so
       # routing a model back to it would let a request loop.
 
-      # --- Lemonade (local ROCm inference on k-worker-ai-1) ---
+      # --- Lemonade (local inference on k-worker-ai-1) ---
       # Keep the public model name provider-qualified so it cannot silently
       # pool with a remote Qwen deployment. Lemonade itself requires a model
       # on every OpenAI request; this maps the stable LiteLLM name to the
       # Git-managed, pinned model id registered by the Lemonade release.
       - model_name: lemonade/qwen4-35b-a3b
+        model_info:
+          mode: chat
+          max_input_tokens: 131072
+          input_cost_per_token: 0
+          output_cost_per_token: 0
+          supports_function_calling: true
+          supports_vision: true
         litellm_params:
           model: openai/Qwen4-35B-A3B-Loom
           api_base: http://lemonade-app.lemonade.svc.cluster.local:13305/v1
           api_key: none
-      # Legacy model remains available for rollback after unpinning Qwen4.
+      # Rollback only: Lemonade allows one loaded model and Qwen4 is pinned.
+      # Do not use this alias as an automatic fallback while Qwen4 is pinned.
       - model_name: lemonade/qwen38-primary
         litellm_params:
           model: openai/user.qwen38-primary
           api_base: http://lemonade-app.lemonade.svc.cluster.local:13305/v1
           api_key: none
-
-      # --- hypercharm (https://hyper.charm.land/v1) ---
-      # Plain OpenAI-compatible: bearer key, no extra headers. The catalog is
-      # public at GET /v1/models -- consult it rather than this list when
-      # something looks missing, since it carries 34 models and only the
-      # current-generation ones are wired up here.
-      #
-      # Every name is prefixed hypercharm/ to keep the caller's choice of
-      # provider explicit. Two entries sharing a model_name do not conflict in
-      # litellm -- they silently become one least-busy pool -- so a bare name
-      # here could quietly pool with a different provider's model of the same
-      # id, at a different cost and quality.
-      #
-      # This is also the landing place for 2026-09-30: hypercharm covers what
-      # MiniMax serves today, so retiring it is a matter of repointing callers
-      # at these names.
-      - model_name: hypercharm/qwen3.8-max
-        litellm_params:
-          model: openai/qwen3.8-max
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.8-flash
-        litellm_params:
-          model: openai/qwen3.8-flash
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.8-27b
-        litellm_params:
-          model: openai/qwen3.8-27b
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.8-2.4t-a95b
-        litellm_params:
-          model: openai/qwen3.8-2.4t-a95b
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.7-max
-        litellm_params:
-          model: openai/qwen3.7-max
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.7-plus
-        litellm_params:
-          model: openai/qwen3.7-plus
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.7-flash
-        litellm_params:
-          model: openai/qwen3.7-flash
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.6-max
-        litellm_params:
-          model: openai/qwen3.6-max
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.6-plus
-        litellm_params:
-          model: openai/qwen3.6-plus
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/qwen3.6-flash
-        litellm_params:
-          model: openai/qwen3.6-flash
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/glm-5.3
-        litellm_params:
-          model: openai/glm-5.3
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/glm-5.3-flash
-        litellm_params:
-          model: openai/glm-5.3-flash
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/glm-5.2
-        litellm_params:
-          model: openai/glm-5.2
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/kimi-k3
-        litellm_params:
-          model: openai/kimi-k3
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/kimi-k2.7-code
-        litellm_params:
-          model: openai/kimi-k2.7-code
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/kimi-k2.6
-        litellm_params:
-          model: openai/kimi-k2.6
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/deepseek-v4.1-flash
-        litellm_params:
-          model: openai/deepseek-v4.1-flash
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/minimax-m3
-        litellm_params:
-          model: openai/minimax-m3
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-      - model_name: hypercharm/inkling
-        litellm_params:
-          model: openai/inkling
-          api_base: https://hyper.charm.land/v1
-          api_key: os.environ/HYPERCHARM_API_KEY
-
-      # --- stable alias for MiniMax-M3 ---
-      # Was a least-busy pool across MiniMax-M3 + opencode-go's
-      # deepseek-v4-flash. opencode-go was cancelled, leaving one member, so
-      # this is now an alias rather than a pool. Retires with MiniMax on
-      # 2026-09-30.
-      - model_name: fast-pool
-        litellm_params:
-          model: openai/MiniMax-M3
-          api_base: https://api.minimaxi.chat/v1
-          api_key: os.environ/MINIMAX_API_KEY
 
     router_settings:
       routing_strategy: least-busy
