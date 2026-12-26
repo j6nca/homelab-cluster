@@ -84,7 +84,7 @@ DNS record. Homepage and Gatus discover the route via annotations. Gatus
 checks web liveness, not the Orca observation status.
 
 Both containers use the immutable multi-architecture digest from
-[Ejentchi 0.0.4](https://github.com/thanoslabs/ejentchi/releases/tag/0.0.4).
+[Ejentchi 0.0.6](https://github.com/thanoslabs/ejentchi/releases/tag/0.0.6).
 **Before merging:** make the GHCR package public (or arrange a separately
 approved authenticated image-pull configuration). This rollout assumes a public
 package and adds no pull secret. Making the source repository public is not
@@ -93,7 +93,7 @@ from a machine with Docker, using an empty Docker config:
 
 ```sh
 config="$(mktemp -d)"
-DOCKER_CONFIG="$config" docker pull ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497
+DOCKER_CONFIG="$config" docker pull ghcr.io/thanoslabs/ejentchi:0.0.6@sha256:9caa2f5e7934687eb303c5009f58f307757b58d0f626b5028e00ebf412fe3579
 rm -rf "$config"
 ```
 
@@ -102,7 +102,7 @@ verify node-level pull access with an expendable pod in the `orca` namespace:
 
 ```sh
 kubectl -n orca run ejentchi-image-preflight --restart=Never --image-pull-policy=Always \
-  --image=ghcr.io/thanoslabs/ejentchi:0.0.4@sha256:3a4f2500fad89357edf2242c718939b36ca3af2379c8c93143168309c8ccc497 --command -- node --version
+  --image=ghcr.io/thanoslabs/ejentchi:0.0.6@sha256:9caa2f5e7934687eb303c5009f58f307757b58d0f626b5028e00ebf412fe3579 --command -- node --version
 kubectl -n orca wait --for=jsonpath='{.status.phase}'=Succeeded pod/ejentchi-image-preflight --timeout=120s
 kubectl -n orca delete pod ejentchi-image-preflight
 ```
