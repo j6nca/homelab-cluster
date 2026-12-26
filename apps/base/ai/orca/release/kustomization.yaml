@@ -4,6 +4,7 @@ resources:
   - ./helmrelease.yaml
   - ./pvc.yaml
   - ./httproute.yaml
+  - ./ejentchi-httproute.yaml
   - ./externalsecrets.yaml
   - ./litellm-externalsecret.yaml
   - ./codex-configmap.yaml
