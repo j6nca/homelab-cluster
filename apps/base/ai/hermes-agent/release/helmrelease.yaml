@@ -75,6 +75,13 @@ spec:
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: 0.0.0.0
               API_SERVER_PORT: &port 8642
+              # Keep the 1Password-sourced key explicit and scoped to the
+              # inference container, not persisted in config.yaml or .env.
+              HERMES_MANAGED_LITELLM_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: "{{ .Release.Name }}"
+                    key: LITELLM_API_KEY
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}"
