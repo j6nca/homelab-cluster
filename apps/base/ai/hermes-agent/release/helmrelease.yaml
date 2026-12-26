@@ -20,7 +20,7 @@ spec:
             # Match the app image so the init can use the same PyYAML runtime.
             image:
               repository: &image_repo nousresearch/hermes-agent
-              tag: &image_tag v2026.5.16
+              tag: &image_tag v2026.5.16@sha256:b6e41c155d6bfce5ad83c5d0fec670086db8a43250e4511c9474134be5482d33
             command:
               - /opt/hermes/.venv/bin/python
               - -c
