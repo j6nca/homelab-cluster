@@ -24,6 +24,38 @@ The runtime now binds to 0.0.0.0:6768 so Envoy can reach it. The service is Clus
 
 The existing home and workspace PVCs remain unchanged. Mobile relay pairing is out of scope.
 
+## Codex with ChatGPT
+
+The digest-pinned Orca image includes Codex CLI 0.163.0, installed at image
+build time. `CODEX_HOME=/home/node/.codex-chatgpt` lives on the existing
+`orca-home` PVC. The init container creates it with mode 0700 and seeds its
+configuration only if absent; subsequent ConfigMap edits do not update an
+existing configuration. The seed selects `gpt-6.3-astra`, requires ChatGPT
+login, and stores credentials in the private home as a file. Credentials are
+never supplied through Git or a ConfigMap.
+
+All Orca bots and workers run as the same Unix user and share this one login.
+This avoids repeated device logins and token refresh conflicts between copied
+credentials, but it is not a per-bot security boundary: any process with access
+to the home PVC can use the account. Use separate pods, Unix identities and
+PVCs for mutually untrusted bots. Protect PVC backups and restrict pod exec and
+volume access as account credentials; deleting a bot does not revoke the login.
+
+After pairing and transport security checks, the owner can sign in once from
+an interactive terminal, without sharing the device code:
+
+```sh
+kubectl -n orca exec -it deployment/orca-app -- codex login --device-auth
+kubectl -n orca exec deployment/orca-app -- codex login status
+kubectl -n orca exec -it deployment/orca-app -- codex -m gpt-6.3-astra
+```
+
+Complete the displayed device flow in a browser. In the interactive session,
+use `/model` to inspect the available models. Model availability depends on the
+account and plan; verify that the requested model is selectable and responds.
+Repeat login if the session expires or is revoked. See the [OpenAI authentication
+documentation](https://developers.openai.com/codex/auth).
+
 ## Codex via LiteLLM
 
 The orca-litellm ExternalSecret reads the credential field of the
@@ -34,12 +66,13 @@ configurations must be reviewed manually against the orca-codex ConfigMap.
 Later ConfigMap changes do not overwrite the PVC. Restart the pod after
 key rotation. Do not print the key.
 
-After pairing and transport security checks, verify:
+Select the existing LiteLLM home explicitly with `CODEX_HOME=/home/node/.codex`
+when launching Codex via LiteLLM. After pairing and transport security checks, verify:
 ```sh
 kubectl -n orca get externalsecret orca-litellm
 kubectl -n orca rollout status deployment/orca-app
-kubectl -n orca exec deployment/orca-app -- sh -c 'test -n "$LITELLM_API_KEY" && codex --version'
-kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && codex exec --skip-git-repo-check "Reply with OK only; do not modify files."'
+kubectl -n orca exec deployment/orca-app -- sh -c 'test -n "$LITELLM_API_KEY" && CODEX_HOME=/home/node/.codex codex --version'
+kubectl -n orca exec deployment/orca-app -- sh -c 'cd /workspace && CODEX_HOME=/home/node/.codex codex exec --skip-git-repo-check "Reply with OK only; do not modify files."'
 ```
 
 Validate streaming and tool calls before attaching projects. Subscription
