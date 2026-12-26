@@ -80,9 +80,13 @@ spec:
                     - name: http
                       containerPort: 13305
                   securityContext:
-                    allowPrivilegeEscalation: false
-                    capabilities:
-                      drop: [ALL]
+                    # A hostPath character device is visible in the container,
+                    # but the device cgroup denies opening it unless the
+                    # container is privileged. Without this Lemonade gets EPERM
+                    # on /dev/kfd and /dev/dri, detects no GPU, and rejects
+                    # Loom models as "Unsupported GPU". The process still runs
+                    # as UID 10001. A device plugin is the hardening path.
+                    privileged: true
                   startupProbe:
                     httpGet:
                       path: /api/v1/models
