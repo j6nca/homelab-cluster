@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - ./helmrelease.yaml
   - ./externalsecrets.yaml
+  - ./litellm-externalsecret.yaml
   - ./configmap.yaml
   - ./httproute.yaml

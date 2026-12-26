@@ -80,7 +80,7 @@ spec:
               HERMES_MANAGED_LITELLM_API_KEY:
                 valueFrom:
                   secretKeyRef:
-                    name: "{{ .Release.Name }}"
+                    name: "{{ .Release.Name }}-litellm"
                     key: LITELLM_API_KEY
             envFrom:
               - secretRef:
