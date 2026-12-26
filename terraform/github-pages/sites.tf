@@ -25,6 +25,7 @@ module "thanoslabs" {
     tetherd            = { domain = "tetherd.thanoslabs.org" }
     fruitless-sessions = { domain = "fruitless-sessions.thanoslabs.org" }
     keeb-test          = { domain = "keebs.j6n.dev" }
+    "3d-space"         = { domain = "3d.j6n.dev" }
   }
 }
 
