@@ -44,7 +44,8 @@ spec:
                   type: RuntimeDefault
               initContainers:
                 - name: codex-config
-                  image: busybox:1.37
+                  # Reuse the pinned Orca runtime for Node-based JSON migration.
+                  image: &orca_image ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
                   command: ["sh", "-ec"]
                   args:
                     - |
@@ -66,10 +67,58 @@ spec:
                         if [ ! -e "$file" ]; then : > "$file"; fi
                         [ -f "$file" ] || { echo "Not a regular file: $file" >&2; exit 1; }
                       done
-                      mkdir -p /home/node/.pi/agent
-                      if [ ! -e /home/node/.pi/agent/settings.json ]; then
-                        printf '%s\n' '{"defaultProvider":"litellm","defaultModel":"chatgpt/gpt-6.2-sol"}' > /home/node/.pi/agent/settings.json
-                      fi
+                      # Seed or migrate the system Pi default once. Subsequent
+                      # user changes survive restarts, as do unrelated settings.
+                      node - /home/node/.pi <<'NODE'
+                      const fs = require("node:fs");
+                      const path = require("node:path");
+                      const { randomUUID } = require("node:crypto");
+                      const piDir = process.argv[2];
+                      const agentDir = path.join(piDir, "agent");
+                      for (const dir of [piDir, agentDir]) {
+                        const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+                        if (stat && !stat.isDirectory()) {
+                          throw new Error("Refusing non-directory Pi settings path");
+                        }
+                        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+                      }
+                      const settingsPath = path.join(agentDir, "settings.json");
+                      const marker = path.join(agentDir, ".qwen4-default-v1");
+                      const settingsStat = fs.lstatSync(settingsPath, { throwIfNoEntry: false });
+                      const markerStat = fs.lstatSync(marker, { throwIfNoEntry: false });
+                      for (const stat of [settingsStat, markerStat]) {
+                        if (stat && !stat.isFile()) {
+                          throw new Error("Refusing non-regular Pi settings or migration marker");
+                        }
+                      }
+                      if (settingsStat && markerStat) process.exit(0);
+                      let settings = {};
+                      if (settingsStat) {
+                        try {
+                          settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+                          if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+                            throw new Error("Invalid Pi settings");
+                          }
+                        } catch {
+                          // Do not destroy user settings or block Orca startup.
+                          console.error("Pi default migration skipped: invalid settings.json");
+                          process.exit(0);
+                        }
+                      }
+                      settings.defaultProvider = "litellm";
+                      settings.defaultModel = "lemonade/qwen4-35b-a3b";
+                      const temporary = settingsPath + "." + randomUUID() + ".tmp";
+                      try {
+                        fs.writeFileSync(temporary, JSON.stringify(settings, null, 2) + "\n", {
+                          flag: "wx",
+                          mode: 0o600,
+                        });
+                        fs.renameSync(temporary, settingsPath);
+                      } finally {
+                        fs.rmSync(temporary, { force: true });
+                      }
+                      if (!markerStat) fs.writeFileSync(marker, "", { flag: "wx", mode: 0o600 });
+                      NODE
                       mkdir -p /home/node/.codex
                       if [ ! -e /home/node/.codex/config.toml ]; then
                         cp /codex-seed/config.toml /home/node/.codex/config.toml
@@ -86,7 +135,7 @@ spec:
                       readOnly: true
               containers:
                 - name: orca
-                  image: ghcr.io/thanoslabs/orca:0.0.1@sha256:c4fc829bae56c712d5ef63a82011a3d8564558f4358c44512a848f479bd4d66d
+                  image: *orca_image
                   imagePullPolicy: IfNotPresent
                   # Advertise the private Envoy WebSocket endpoint; mint links on demand.
                   args: ["serve", "--bind", "0.0.0.0", "--port", "6768", "--pairing-address", "ws://orca.j6n.internal:80", "--no-pairing", "--refuse-public"]
