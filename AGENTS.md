@@ -25,6 +25,7 @@ A personal homelab Kubernetes cluster managed via GitOps. Used for learning and 
 - `dashboards/` — Grafana dashboards organized by domain (kubernetes, observability, storage, fitness, system)
 - `apps/base/flux-system/` — Flux operator + instance + monitoring bootstrap
 - `talos/` — node machine configuration: `patches/` applied with `talosctl`, `secrets/` SOPS-encrypted. Never reconciled by Flux; the cluster syncs only `clusters/homelab`
+- `maintenance/` — runbooks and logs for hands-on work such as node upgrades. Never reconciled by Flux
 - `terraform/` — OpenTofu roots (e.g. `github-pages`: GitHub Pages custom domains; their DNS records stay with external-dns as DNSEndpoints). Not Kustomize: each root is planned/applied in-cluster by a tofu-controller `Terraform` CR in `apps/base/tofu-controller/workspaces/`, with credentials from 1Password via ExternalSecret
 
 ## Conventions
@@ -36,6 +37,15 @@ A personal homelab Kubernetes cluster managed via GitOps. Used for learning and 
 - Third-party container images are pinned by digest as well as tag (`tag@sha256:<digest>`, or the chart's separate digest/sha value), so a retagged or re-pushed upstream image cannot change what runs. Use the multi-arch index digest (`docker buildx imagetools inspect <image>:<tag>`), not a single-platform manifest. OCI chart sources are pinned the same way with `spec.ref.digest`
 - Renovate + a scheduled GitHub Action (`.github/workflows/update_flux.yaml`) keep Flux components current via PRs
 - New user-facing services are registered on homepage and gatus by annotating their `HTTPRoute`, never by editing either app's config — see Dashboard registration below
+
+## Maintenance runbooks
+
+Work that needs a person to run commands, reboot a node or accept downtime gets a runbook in `maintenance/`, written before the work starts. Follow `maintenance/README.md`; in short:
+
+- Name it `<action>-<target>-<version>[-<scope>].md`, e.g. `upgrade-talos-v1.12.12-ai-worker.md`, start from `maintenance/TEMPLATE.md`, and add it to the index
+- Lead with exact commands and the expected result of each. Mark disruptive steps, and get approval before running them
+- Update the status and log as the work happens, including anything that differed from the plan
+- This repo is public: no credentials, machine configs, backups, IPs or unreviewed command output. Use node names and look addresses up at run time
 
 ## Dashboard registration
 
