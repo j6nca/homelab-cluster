@@ -126,23 +126,49 @@ spec:
                     - name: dri
                       mountPath: /dev/dri
                 # Pinning is runtime state, so restore the desired primary
-                # model whenever Lemonade or its pod restarts.
+                # model whenever Lemonade or its pod restarts. /pull re-hashes
+                # every downloaded file (38 GB, over a minute of CPU), so only
+                # call it when the model is missing, and back off up to an hour
+                # when loading fails instead of retrying at full rate.
                 - name: model-reserver
                   image: busybox:1.37
                   command:
                     - sh
                     - -ec
                     - |
+                      api=http://127.0.0.1:13305/api/v1
+                      model=Qwen4-35B-A3B-Loom
+                      post() {
+                        wget -q -O /dev/null --header='Content-Type: application/json' \
+                          --post-data="$2" "$api/$1"
+                      }
+                      downloaded() {
+                        wget -q -O - "$api/models/$model" | grep -q '"downloaded":true'
+                      }
+                      reserved() {
+                        health=$(wget -q -O - "$api/health") || return 1
+                        echo "$health" | grep -q "$model" &&
+                          echo "$health" | grep -q '"pinned_models":{[^}]*"llm":[1-9]'
+                      }
+                      delay=300
                       while true; do
-                        if wget -q -O /dev/null http://127.0.0.1:13305/api/v1/models; then
-                          wget -q -O /dev/null \
-                            --header='Content-Type: application/json' \
-                            --post-data='{"model_name":"Qwen4-35B-A3B-Loom"}' \
-                            http://127.0.0.1:13305/api/v1/pull || true
-                          wget -q -O /dev/null \
-                            --header='Content-Type: application/json' \
-                            --post-data='{"model_name":"Qwen4-35B-A3B-Loom","pinned":true,"ctx_size":131072}' \
-                            http://127.0.0.1:13305/api/v1/load || true
+                        if ! wget -q -O /dev/null "$api/models"; then
+                          # Lemonade is still starting (or restarting).
+                          sleep 15
+                          continue
+                        fi
+                        if reserved; then
+                          delay=300
+                        elif { downloaded || post pull "{\"model_name\":\"$model\"}"; } &&
+                          post load "{\"model_name\":\"$model\",\"pinned\":true,\"ctx_size\":131072}"; then
+                          echo "loaded and pinned $model"
+                          delay=300
+                        else
+                          echo "could not load $model; retrying in $delay seconds" >&2
+                          sleep "$delay"
+                          delay=$((delay * 2))
+                          [ "$delay" -le 3600 ] || delay=3600
+                          continue
                         fi
                         sleep 300
                       done
