@@ -66,5 +66,5 @@ Write backups outside the repository, in a directory only you can read.
 
 | Runbook | Status |
 |---|---|
-| [Talos v1.12.12, AI worker](upgrade-talos-v1.12.12-ai-worker.md) | planned |
+| [Talos v1.12.12, AI worker](upgrade-talos-v1.12.12-ai-worker.md) | done |
 | [Talos v1.12.12, remaining nodes](upgrade-talos-v1.12.12-cluster.md) | planned |
