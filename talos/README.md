@@ -77,6 +77,8 @@ Do not add `amdxdna` to the node patch until the selected installer resolves
 that extension. Keep IOMMU enabled so the NPU remains usable when support is
 available.
 
+Upgrade runbooks live in [`maintenance/`](../maintenance/README.md).
+
 Before an AI-node upgrade, suspend workloads using its local devices, cordon
 and drain it, and confirm the installer manifest resolves. After it returns,
 verify the extension, module and device nodes before resuming workloads:
