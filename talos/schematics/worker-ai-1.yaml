@@ -4,6 +4,11 @@
 # Image Factory does not publish siderolabs/amd-npu for any released Talos
 # version. Add it here only after the target Talos release resolves it.
 customization:
+  extraKernelArgs:
+    # Let the GPU map 112 GiB (29360128 pages of 4 KiB) of the 128 GiB of
+    # unified memory. The kernel default is half of RAM. Do not raise it to all
+    # of RAM: memory the GPU holds cannot be reclaimed, so the node can lock up.
+    - ttm.pages_limit=29360128
   systemExtensions:
     officialExtensions:
       - siderolabs/amdgpu

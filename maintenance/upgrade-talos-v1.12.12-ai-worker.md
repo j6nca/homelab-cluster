@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | planned |
+| Status | done |
 | From → to | v1.10.1 → v1.10.9 → v1.11.6 → v1.12.12 |
 | Nodes | `k-worker-ai-1` |
 | Expected impact | Lemonade is down throughout. Longhorn volumes with a replica here run on one copy until they rebuild |
@@ -104,6 +104,10 @@ Expect: the server reports `$VERSION`; `amdgpu`, `iscsi-tools` and
 `util-linux-tools` are listed; `/dev/kfd` and `renderD128` exist. `cordon` is
 repeated in case the upgrade uncordoned the node.
 
+Keep the computer running this awake. Talos finishes an upgrade by itself, but
+if the node stays down for more than 10 minutes Longhorn starts rebuilding its
+replicas elsewhere.
+
 ### 3. Record the installer in the machine config
 
 From the repository root, with the `v1.12.12` patch merged:
@@ -112,7 +116,34 @@ From the repository root, with the `v1.12.12` patch merged:
 talosctl -n "$NODE_IP" patch mc --patch @talos/patches/nodes/k-worker-ai-1/installer.yaml
 ```
 
-### 4. Return the node to service
+### 4. Restore the Longhorn node plugins
+
+`longhorn-csi-plugin` and `engine-image` do not tolerate this node's
+`ai=true:NoSchedule` taint, so they are not recreated after the upgrade.
+Longhorn's `taint-toleration` setting is correct in Git but cannot apply while
+any volume is attached.
+
+```bash
+kubectl -n longhorn-system get settings.longhorn.io taint-toleration -o jsonpath='{.status.applied}{"\n"}'
+kubectl -n longhorn-system get pods --field-selector "spec.nodeName=$NODE"
+```
+
+If both plugins are listed, skip to step 5. Otherwise lift the taint while the
+node is still cordoned, so only DaemonSet pods can land on it:
+
+```bash
+kubectl cordon "$NODE"
+kubectl taint node "$NODE" ai=true:NoSchedule-
+sleep 5
+kubectl taint node "$NODE" ai=true:NoSchedule --overwrite
+kubectl -n longhorn-system wait pod --all --for=condition=Ready \
+  --field-selector "spec.nodeName=$NODE" --timeout=2m
+kubectl get csinode "$NODE" -o jsonpath='{.spec.drivers[*].name}{"\n"}'
+```
+
+Expect: `driver.longhorn.io` is listed and the taint is back.
+
+### 5. Return the node to service
 
 ```bash
 kubectl uncordon "$NODE"
@@ -153,6 +184,10 @@ kubectl -n lemonade exec deploy/lemonade-app -c lemonade -- \
 
 Then send one message through Orca and one through Discord to cover LiteLLM.
 
+If the model loads but requests hang, compare Loom's `--memory_bytes` with the
+GPU's limit in `/sys/class/drm/card0/device/mem_info_gtt_total`. The budget must
+be the smaller of the two.
+
 If the node is healthy but Loom still fails, keep the upgrade and treat Loom as
 a separate problem.
 
@@ -173,3 +208,8 @@ to v1.11.6, not v1.10.1. Loom does not work on v1.11.6.
 | Date | Entry |
 |---|---|
 | 2026-12-27 | Planned. Installer images resolve and the machine config patch passes a dry run. The drain, upgrades and rollback have not been run |
+| 2026-12-27 | Backups taken and volumes healthy. Drain finished in under a minute; Longhorn released its `instance-manager` after about 40 seconds |
+| 2026-12-27 | v1.10.9, v1.11.6 and v1.12.12 installed, each in one to two minutes. The computer running the upgrade slept after v1.10.9, and Longhorn moved six of the node's seven replicas elsewhere |
+| 2026-12-27 | Lemonade could not attach its volume because the Longhorn node plugins were missing. Added step 4 |
+| 2026-12-27 | KFD reports 1.18 and Qwen4 loads, but requests hung: Lemonade gave Loom an 83 GB budget and the GPU can map 67 GB. With 60 GB, chat, tool calls, streaming and a 26k-token prompt all work through LiteLLM |
+| 2026-12-27 | Open: Talos repeatedly logs that this node cannot list `endpointslices` in `default`. No effect seen |

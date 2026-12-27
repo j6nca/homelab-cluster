@@ -138,6 +138,11 @@ spec:
                     - |
                       api=http://127.0.0.1:13305/api/v1
                       model=Qwen4-35B-A3B-Loom
+                      # Keep this below the GPU limit set by ttm.pages_limit
+                      # in talos/schematics/worker-ai-1.yaml (120 GB). Over
+                      # it, Loom loads and then never starts a request. Loom
+                      # ignores ctx_size (lemonade-sdk/lemonade#4339).
+                      loom_args=--memory_bytes=100000000000
                       post() {
                         wget -q -O /dev/null --header='Content-Type: application/json' \
                           --post-data="$2" "$api/$1"
@@ -160,7 +165,7 @@ spec:
                         if reserved; then
                           delay=300
                         elif { downloaded || post pull "{\"model_name\":\"$model\"}"; } &&
-                          post load "{\"model_name\":\"$model\",\"pinned\":true,\"ctx_size\":131072}"; then
+                          post load "{\"model_name\":\"$model\",\"pinned\":true,\"loom_args\":\"$loom_args\"}"; then
                           echo "loaded and pinned $model"
                           delay=300
                         else
@@ -222,7 +227,7 @@ spec:
           recipe_options.json: |
             {
               "Qwen4-35B-A3B-Loom": {
-                "ctx_size": 131072
+                "loom_args": "--memory_bytes=100000000000"
               },
               "user.qwen38-primary": {
                 "ctx_size": 131072,
