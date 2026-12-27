@@ -138,11 +138,11 @@ spec:
                     - |
                       api=http://127.0.0.1:13305/api/v1
                       model=Qwen4-35B-A3B-Loom
-                      # Lemonade budgets 83 GB from total RAM, but the kernel
-                      # lets the GPU map only half of it (67 GB). Over that,
-                      # Loom loads and then never starts a request. Loom
+                      # Keep this below the GPU limit set by ttm.pages_limit
+                      # in talos/schematics/worker-ai-1.yaml (120 GB). Over
+                      # it, Loom loads and then never starts a request. Loom
                       # ignores ctx_size (lemonade-sdk/lemonade#4339).
-                      loom_args=--memory_bytes=60000000000
+                      loom_args=--memory_bytes=100000000000
                       post() {
                         wget -q -O /dev/null --header='Content-Type: application/json' \
                           --post-data="$2" "$api/$1"
@@ -227,7 +227,7 @@ spec:
           recipe_options.json: |
             {
               "Qwen4-35B-A3B-Loom": {
-                "loom_args": "--memory_bytes=60000000000"
+                "loom_args": "--memory_bytes=100000000000"
               },
               "user.qwen38-primary": {
                 "ctx_size": 131072,

@@ -91,7 +91,7 @@ talosctl -n <node-ip> ls /dev/dri
 ```
 
 The previous AI-node schematic, retained here as the rollback target, is
-`613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245`.
+`3a33ec6dfc8cfd61d2a3db3caf97894f31e913952d71ce3c3fbbe565a3f08339`.
 
 ## Secrets
 

@@ -15,7 +15,7 @@ Write one when a person has to run commands, reboot a node or accept downtime.
 
 | Part | Values |
 |---|---|
-| `action` | `upgrade` (minor or major), `patch` (patch release), `migrate`, `replace`, `restore` |
+| `action` | `upgrade` (minor or major), `patch` (patch release), `configure` (same version, new settings), `migrate`, `replace`, `restore` |
 | `target` | What changes: `talos`, `kubernetes`, `longhorn`, `cnpg`, ... |
 | `version` | The version it ends on, such as `v1.12.12`. Use a date (`2026-12-27`) if there is no version |
 | `scope` | Only if it covers part of the cluster: `ai-worker`, `controlplane` |
@@ -67,4 +67,5 @@ Write backups outside the repository, in a directory only you can read.
 | Runbook | Status |
 |---|---|
 | [Talos v1.12.12, AI worker](upgrade-talos-v1.12.12-ai-worker.md) | done |
+| [Talos v1.12.12, AI worker GPU memory](configure-talos-v1.12.12-ai-worker-gpu-memory.md) | planned |
 | [Talos v1.12.12, remaining nodes](upgrade-talos-v1.12.12-cluster.md) | planned |
