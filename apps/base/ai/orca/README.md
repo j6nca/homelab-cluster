@@ -81,6 +81,32 @@ kubectl -n orca exec deployment/orca-app -c orca -- sh -c 'cd /workspace && pi -
 
 Validate streaming, a harmless tool call, Orca account selection, and both local and subscription model availability before attaching projects. A 401/403 or missing Qwen entry in the API listing points to virtual-key scope, proxy access, or the live LiteLLM catalog, rather than the Pi catalog.
 
+## Claude Code
+
+The Orca image does not include Claude Code, so the `claude-install` init
+container downloads a version- and checksum-pinned build (about 320 MB) into an
+emptyDir on each pod start, mounted read-only at `/usr/local/bin/claude`. If the
+download or checksum fails, Orca still starts and `claude` prints an error;
+check the init logs and restart the pod. Auto-update is disabled. To upgrade,
+change `version` and `sha256` together in `release/helmrelease.yaml`, using
+`platforms.linux-x64.checksum` from
+`https://downloads.claude.ai/claude-code-releases/<version>/manifest.json`.
+
+Claude Code connects directly to Anthropic, not through LiteLLM. No credential
+is supplied by GitOps: after rollout, sign in once from an interactive terminal
+and complete the browser flow.
+
+```sh
+kubectl -n orca logs deployment/orca-app -c claude-install
+kubectl -n orca exec deployment/orca-app -c orca -- claude --version
+kubectl -n orca exec -it deployment/orca-app -c orca -- claude auth login
+kubectl -n orca exec deployment/orca-app -c orca -- sh -c 'cd /workspace && claude -p "Reply with OK only; do not modify files."'
+```
+
+The login is stored under `/home/node/.claude` on the `orca-home` PVC and
+survives restarts. Every agent in the pod runs as the same Unix user and can
+read it, so treat PVC backups and pod exec access as account credentials.
+
 ## Software factory bots
 
 The durable Coordinator and independent Reviewer definitions, ephemeral worker profile, and production delivery are documented in [bots/README.md](bots/README.md).
