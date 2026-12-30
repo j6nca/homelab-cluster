@@ -133,6 +133,40 @@ spec:
                     - name: codex-config
                       mountPath: /codex-seed
                       readOnly: true
+                # The Orca image bundles Codex and Pi but not Claude Code. Install a
+                # checksum-pinned build into an emptyDir, never onto the live PVC.
+                - name: claude-install
+                  image: *orca_image
+                  command: ["sh", "-ec"]
+                  args:
+                    - |
+                      # Bump both together; the checksum is platforms.linux-x64 in
+                      # <base>/<version>/manifest.json. All cluster nodes are amd64.
+                      version=2.1.352
+                      sha256=8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa
+                      base=https://downloads.claude.ai/claude-code-releases
+                      if curl -fsSL --retry 3 --connect-timeout 10 --max-time 300 \
+                          -o /claude/download "$base/$version/linux-x64/claude" &&
+                        echo "$sha256  /claude/download" | sha256sum -c -; then
+                        chmod 0755 /claude/download
+                        mv /claude/download /claude/claude
+                      else
+                        # Do not block Orca, Codex or Pi on this download. The stub
+                        # also keeps the subPath mount below a regular file.
+                        echo "Claude Code install failed; starting Orca without it" >&2
+                        rm -f /claude/download
+                        printf '%s\n' '#!/bin/sh' \
+                          'echo "Claude Code was not installed at pod start; see the claude-install init container logs" >&2' \
+                          'exit 127' > /claude/claude
+                        chmod 0755 /claude/claude
+                      fi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop: [ALL]
+                  volumeMounts:
+                    - name: claude-bin
+                      mountPath: /claude
               containers:
                 - name: orca
                   image: *orca_image
@@ -161,6 +195,9 @@ spec:
                         secretKeyRef:
                           name: orca-litellm
                           key: LITELLM_API_KEY
+                    # Version is pinned by the claude-install init container.
+                    - name: DISABLE_AUTOUPDATER
+                      value: "1"
                     - name: HOME
                       value: /home/node
                     - name: TZ
@@ -195,6 +232,10 @@ spec:
                   volumeMounts:
                     - name: home
                       mountPath: /home/node
+                    - name: claude-bin
+                      mountPath: /usr/local/bin/claude
+                      subPath: claude
+                      readOnly: true
                     - name: pi-models
                       mountPath: /home/node/.pi/agent/models.json
                       subPath: models.json
@@ -286,6 +327,9 @@ spec:
                       mountPath: /run/ejentchi
                       readOnly: true
               volumes:
+                - name: claude-bin
+                  emptyDir:
+                    sizeLimit: 1Gi
                 - name: ejentchi-snapshot
                   emptyDir:
                     sizeLimit: 4Mi
